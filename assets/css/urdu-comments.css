@@ -1,0 +1,15 @@
+@font-face {
+    font-family: "Jameel Noori Nastaleeq";
+    src: url("../fonts/jameel-noori-nastaleeq.ttf") format("truetype");
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+.urdu-comment {
+    font-size: 1.35em;
+    font-weight: 400;
+    line-height: 1.9;
+    text-align: start;
+}

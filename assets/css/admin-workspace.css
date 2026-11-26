@@ -1,0 +1,20 @@
+.workspace-tabs { display:flex; flex-wrap:wrap; gap:.4rem; padding:.5rem; margin-bottom:1.5rem; background:#fff; border:1px solid #eee7e8; border-radius:.9rem; }
+.workspace-tabs button { padding:.65rem .85rem; border-radius:.55rem; color:#28223a; font-size:.875rem; font-weight:600; cursor:pointer; }
+.workspace-tabs button[aria-selected="true"] { background:#49346b; color:#fff; }
+.workspace-tabs button:hover { background:#f5ebed; }
+.workspace-tabs button[aria-selected="true"]:hover { background:#382653; }
+[role="tabpanel"][hidden] { display:none !important; }
+.workspace-filters { margin-bottom:1rem; }
+.workspace-filter-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.75rem; }
+.workspace-filter-grid label { display:flex; flex-direction:column; gap:.4rem; min-width:0; font-size:.75rem; font-weight:600; color:#71677f; }
+.workspace-filter-grid select,.workspace-filter-grid input { width:100%; min-width:0; min-height:42px; border:1px solid #e5dfe0; border-radius:.65rem; padding:.6rem .75rem; background:#fff; color:#28223a; font:inherit; font-size:.875rem; }
+.workspace-filter-footer { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-top:.75rem; font-size:.8rem; color:#71677f; }
+.workspace-filter-footer button { padding:.4rem .7rem; border:1px solid #e5dfe0; border-radius:.5rem; background:#fff; color:#49346b; font-weight:600; cursor:pointer; }
+.workspace-tabs button:focus-visible,.workspace-filter-grid select:focus-visible,.workspace-filter-grid input:focus-visible,.workspace-filter-footer button:focus-visible { outline:2px solid #49346b; outline-offset:2px; }
+@media(max-width:480px) { .workspace-filter-grid { grid-template-columns:1fr; } .workspace-tabs button { flex:1 1 auto; } }
+
+.teacher-assignment-form { grid-template-columns:minmax(0,1fr) auto; }
+.teacher-assignment-form > div:first-child { grid-column:1 / -1; }
+.teacher-assignment-form > #add-assignment { grid-column:2; grid-row:2; }
+.teacher-assignment-form > #assignment-selection-status { grid-column:1; grid-row:2; align-self:center; }
+@media(max-width:639px) { .teacher-assignment-form { grid-template-columns:1fr; } .teacher-assignment-form > #add-assignment { grid-column:1; grid-row:3; } }

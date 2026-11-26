@@ -1,0 +1,35 @@
+CREATE TABLE admission_fee_challans (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    enrollment_id BIGINT UNSIGNED NOT NULL,
+    state ENUM('requested','issued','revision_requested','paid') NOT NULL DEFAULT 'requested',
+    requested_by BIGINT UNSIGNED NOT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    request_note VARCHAR(500) NULL,
+    revision_note VARCHAR(500) NULL,
+    revision_number INT UNSIGNED NOT NULL DEFAULT 0,
+    issued_by BIGINT UNSIGNED NULL,
+    issued_at DATETIME NULL,
+    due_on DATE NULL,
+    line_items JSON NULL,
+    total_minor INT UNSIGNED NOT NULL DEFAULT 0,
+    paid_minor INT UNSIGNED NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_admission_challan_enrollment (enrollment_id),
+    KEY idx_admission_challan_state (state, id),
+    CONSTRAINT fk_admission_challan_enrollment FOREIGN KEY (enrollment_id) REFERENCES student_enrollments (id),
+    CONSTRAINT fk_admission_challan_requester FOREIGN KEY (requested_by) REFERENCES users (id),
+    CONSTRAINT fk_admission_challan_issuer FOREIGN KEY (issued_by) REFERENCES users (id),
+    CONSTRAINT ck_admission_challan_balance CHECK (paid_minor <= total_minor)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE admission_fee_payments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    challan_id BIGINT UNSIGNED NOT NULL,
+    amount_minor INT UNSIGNED NOT NULL,
+    payment_reference VARCHAR(100) NOT NULL,
+    paid_on DATE NOT NULL,
+    verified_by BIGINT UNSIGNED NOT NULL,
+    verified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_admission_payment_reference (challan_id, payment_reference),
+    CONSTRAINT fk_admission_payment_challan FOREIGN KEY (challan_id) REFERENCES admission_fee_challans (id),
+    CONSTRAINT fk_admission_payment_verifier FOREIGN KEY (verified_by) REFERENCES users (id),
+    CONSTRAINT ck_admission_payment_positive CHECK (amount_minor > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

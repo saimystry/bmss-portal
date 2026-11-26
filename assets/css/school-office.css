@@ -1,0 +1,38 @@
+.office-hero { display:flex; flex-wrap:wrap; gap:1.2rem; justify-content:space-between; align-items:flex-end; padding:clamp(1.2rem,4vw,2.3rem); border-radius:1.2rem; background:radial-gradient(ellipse at top right,#685694,transparent 65%),#30254e; color:#fff; }
+.office-hero h1 { margin:.2rem 0 .45rem; font-size:clamp(2rem,4vw,3.1rem); font-weight:750; line-height:1.1; }
+.office-hero p { color:#eee7fa; font-size:.88rem; }
+.office-hero .planner-button { background:white; color:#39295f; }
+.office-hero .planner-button:hover { background:#efe7ff; }
+.office-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(8rem,1fr)); gap:.65rem; margin-top:1rem; }
+.office-metrics button { padding:.8rem; display:grid; gap:.2rem; text-align:left; border:1px solid #e1d9eb; border-radius:.75rem; background:white; color:#49346b; font-size:.8rem; }
+.office-metrics button:hover,.office-metrics button[aria-pressed=true] { border-color:#8a76b0; background:#f1ebfa; }
+.office-metrics strong { color:#28223a; font-size:1.45rem; }
+.office-filters,.office-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.office-filters { margin:1rem 0 .55rem; }
+.office-filters label,.office-form-grid label,.office-block label { display:block; font-size:.84rem; font-weight:650; min-width:0; }
+.office-filters :is(input,select),.office-form-grid :is(input,select,textarea),.office-block :is(input:not([type=checkbox]),select,textarea) { display:block; width:100%; margin-top:.3rem; padding:.55rem .65rem; border:1px solid #ddd5e9; border-radius:.6rem; background:white; color:#28223a; font-size:.9rem; font-weight:400; }
+.office-block { margin-top:.9rem; padding:.85rem; border:1px solid #e5ddee; border-radius:.7rem; background:#fdfbff; }
+.office-block summary,.office-block legend,.office-block h3 { font-weight:700; color:#49346b; }
+.office-block summary { cursor:pointer; }
+.office-block details[open],.office-block[open] .office-form-grid { margin-top:.65rem; }
+.office-doc-row { display:grid; grid-template-columns:minmax(9rem,2fr) minmax(7rem,1fr) auto auto; gap:.65rem; align-items:end; padding:.6rem 0; border-bottom:1px solid #ece6f3; }
+.office-doc-row input[type=checkbox] { accent-color:#49346b; }
+.office-doc-row label:has(input[type=checkbox]) { align-self:center; }
+.office-badge { display:inline-block; padding:.22rem .48rem; border-radius:.4rem; background:#eee7fa; color:#4d376d; font-size:.75rem; font-weight:650; }
+.office-note { margin:.5rem 0; color:#62596f; font-size:.86rem; }
+.office-code { width:100%; padding:1rem; border-radius:.65rem; background:#211b31; color:#f3ecff; font: .85rem/1.5 Consolas,monospace; }
+.office-voucher-preview { margin-top:.8rem; overflow-x:auto; border:1px solid #e1d9eb; border-radius:.55rem; background:white; }
+.office-voucher-preview iframe { width:100%; min-width:1060px; min-height:745px; border:0; }
+.accounts-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; }
+.accounts-metrics a { display:grid; align-content:start; gap:.45rem; min-width:0; padding:1rem; border:1px solid #e1d9eb; border-radius:.85rem; background:white; }
+.accounts-metrics a:hover { border-color:#8a76b0; background:#faf7ff; }
+.accounts-metrics span { color:#564477; font-size:.82rem; font-weight:650; }
+.accounts-metrics strong { font-size:clamp(1.12rem,2.5vw,1.65rem); line-height:1.2; overflow-wrap:anywhere; }
+.accounts-job-list { margin-top:.7rem; font-size:.87rem; }
+.accounts-job-list div { display:flex; justify-content:space-between; gap:.8rem; padding:.5rem 0; border-bottom:1px solid #efeaf5; }
+.accounts-job-list dd { text-align:right; font-weight:650; }
+.accounts-schedule-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
+@media(max-width:840px) {.accounts-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }}
+@media(max-width:620px) {.accounts-schedule-grid { grid-template-columns:1fr; }}
+.office-dialog :focus-visible,.planner-main :focus-visible { outline:2px solid #765ba9; outline-offset:2px; }
+@media(max-width:620px) { .office-doc-row,.office-form-grid,.office-filters { grid-template-columns:1fr; } }

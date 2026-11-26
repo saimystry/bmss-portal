@@ -1,0 +1,11 @@
+SET @bmss_drop_template_fk = (SELECT IF(COUNT(*) = 0, 'SET @bmss_template_noop = 1', CONCAT('ALTER TABLE `admission_fee_challans` ', GROUP_CONCAT(CONCAT('DROP FOREIGN KEY `', REPLACE(CONSTRAINT_NAME, '`', '``'), '`') SEPARATOR ', '))) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admission_fee_challans' AND REFERENCED_TABLE_NAME = 'fee_voucher_templates');
+PREPARE bmss_drop_template_stmt FROM @bmss_drop_template_fk;
+EXECUTE bmss_drop_template_stmt;
+DEALLOCATE PREPARE bmss_drop_template_stmt;
+SET @bmss_drop_template_fk = (SELECT IF(COUNT(*) = 0, 'SET @bmss_template_noop = 1', CONCAT('ALTER TABLE `monthly_fee_vouchers` ', GROUP_CONCAT(CONCAT('DROP FOREIGN KEY `', REPLACE(CONSTRAINT_NAME, '`', '``'), '`') SEPARATOR ', '))) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'monthly_fee_vouchers' AND REFERENCED_TABLE_NAME = 'fee_voucher_templates');
+PREPARE bmss_drop_template_stmt FROM @bmss_drop_template_fk;
+EXECUTE bmss_drop_template_stmt;
+DEALLOCATE PREPARE bmss_drop_template_stmt;
+ALTER TABLE admission_fee_challans DROP COLUMN IF EXISTS template_id;
+ALTER TABLE monthly_fee_vouchers DROP COLUMN IF EXISTS template_id;
+DROP TABLE IF EXISTS fee_voucher_templates;

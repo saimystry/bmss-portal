@@ -1,0 +1,547 @@
+<!-- ==========================================
+     Benchmark School System, Westridge Campus Premium Sidebar Component
+     Dependencies: FontAwesome 6+, Google Fonts (Inter & Outfit)
+     ========================================== -->
+
+<aside id="bmjs-sidebar" class="bmjs-sidebar">
+    <!-- Sidebar Header -->
+    <div class="sidebar-header">
+        <div class="logo-wrapper">
+            <div class="logo-box">
+                <!-- Fallback text used if image fails to load -->
+                <img src="img/logo.png?v=bmss-westridge" alt="Benchmark School System logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                <span class="logo-fallback" style="display: none;">B</span>
+            </div>
+            <div class="brand-text">
+                <h2 class="heading-font">Benchmark School System</h2>
+                <p class="campus-name">Westridge Campus</p>
+                <span>Teacher Portal</span>
+            </div>
+        </div>
+        <button id="sidebar-toggle" class="sidebar-toggle-btn" aria-label="Toggle Sidebar">
+            <i class="fa-solid fa-angle-left"></i>
+        </button>
+    </div>
+
+    <!-- Navigation Section -->
+    <div class="sidebar-scroll-area">
+        <nav class="sidebar-nav">
+            <div class="nav-label">Main Menu</div>
+            
+            <a href="dashboard.php" class="nav-item" data-tooltip="Dashboard">
+                <i class="fa-solid fa-border-all"></i>
+                <span class="nav-text">Dashboard</span>
+            </a>
+
+            <a href="students.php" class="nav-item" data-tooltip="Student Records">
+                <i class="fa-solid fa-user-graduate"></i>
+                <span class="nav-text">Student Records</span>
+            </a>
+
+            <a href="mark_entry.php" class="nav-item" data-tooltip="Marks Entry">
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span class="nav-text">Marks Entry</span>
+            </a>
+
+            <a href="attendance.php" class="nav-item" data-tooltip="Attendance">
+                <i class="fa-solid fa-clipboard-user"></i>
+                <span class="nav-text">Attendance</span>
+            </a>
+
+            <a href="report-cards.php" class="nav-item" data-tooltip="Report Cards">
+                <i class="fa-solid fa-file-invoice"></i>
+                <span class="nav-text">Report Cards</span>
+            </a>
+
+            <div class="nav-label">Academics</div>
+
+            <a href="classes.php" class="nav-item" data-tooltip="My Teaching">
+                <i class="fa-solid fa-chalkboard-user"></i>
+                <span class="nav-text">My Teaching</span>
+            </a>
+
+            <a href="analytics.php" class="nav-item" data-tooltip="Grade Analytics">
+                <i class="fa-solid fa-chart-line"></i>
+                <span class="nav-text">Grade Analytics</span>
+            </a>
+
+            <div class="nav-label">System</div>
+
+            <a href="planners.php" class="nav-item" data-tooltip="Planners"><i class="fa-solid fa-book" aria-hidden="true"></i><span class="nav-text">Planners</span></a>
+            <a href="staff-centre.php" class="nav-item" data-tooltip="Staff Centre">
+                <i class="fa-solid fa-bell"></i>
+                <span class="nav-text">Staff Centre</span>
+            </a>
+
+            <a href="settings.php" class="nav-item" data-tooltip="Settings">
+                <i class="fa-solid fa-gear"></i>
+                <span class="nav-text">Settings</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Sidebar Footer -->
+    <div class="sidebar-footer">
+        <div class="user-profile">
+            <div class="avatar">
+                TA
+            </div>
+            <div class="user-details">
+                <h4 class="heading-font">Teacher A</h4>
+                <p>Teacher</p>
+            </div>
+        </div>
+        <a href="login_page.php" class="logout-btn" data-tooltip="Log Out">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </a>
+    </div>
+</aside>
+
+<!-- Custom Floating Tooltip Element (Injected globally) -->
+<div id="bmjs-tooltip" class="bmjs-floating-tooltip"></div>
+
+<!-- ==========================================
+     Sidebar CSS
+     ========================================== -->
+<style>
+    :root {
+        --sidebar-bg: #211831;
+        --sidebar-surface: #2d2343;
+        --sidebar-border: rgba(255, 255, 255, 0.06);
+        --sidebar-accent: #4d56a3;
+        --sidebar-accent-hover: #626dba;
+        --sidebar-text: #eeeaf7;
+        --sidebar-muted: #c1b8d2;
+        
+        --sidebar-width-expanded: 280px;
+        --sidebar-width-collapsed: 88px;
+        --sidebar-transition: 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    body {
+        /* Add this to your main body CSS if not present */
+        font-family: 'Inter', sans-serif;
+    }
+    
+    .heading-font {
+        font-family: 'Outfit', sans-serif;
+    }
+
+    .bmjs-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 100vh;
+        width: var(--sidebar-width-expanded);
+        background-color: var(--sidebar-bg);
+        border-right: 1px solid var(--sidebar-border);
+        display: flex;
+        flex-direction: column;
+        z-index: 1000;
+        transition: width var(--sidebar-transition);
+        overflow: visible; /* Required for layout, scrolling handled inside */
+    }
+
+    .bmjs-sidebar.collapsed {
+        width: var(--sidebar-width-collapsed);
+    }
+
+    /* Header */
+    .sidebar-header {
+        height: 88px;
+        padding: 0 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--sidebar-border);
+        flex-shrink: 0;
+    }
+
+    .logo-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        overflow: hidden;
+    }
+
+    .logo-box {
+        width: 44px;
+        height: 44px;
+        background: white;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        padding: 6px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .logo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .logo-fallback {
+        color: var(--sidebar-accent);
+        font-weight: 800;
+        font-size: 1.2rem;
+        font-family: 'Outfit', sans-serif;
+    }
+
+    .brand-text {
+        white-space: nowrap;
+        transition: opacity 0.2s, transform 0.3s;
+    }
+
+    .bmjs-sidebar.collapsed .brand-text {
+        opacity: 0;
+        transform: translateX(-10px);
+        pointer-events: none;
+    }
+
+    .brand-text h2 {
+        color: white;
+        font-size: 0.9rem;
+        font-weight: 700;
+        margin: 0 0 2px 0;
+        letter-spacing: 0.5px;
+    }
+
+    .campus-name { margin: 0; color: #f4a15f; font-size: 0.72rem; }
+
+    .brand-text span {
+        color: var(--sidebar-muted);
+        font-size: 0.75rem;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    .sidebar-toggle-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: transparent;
+        border: 1px solid var(--sidebar-border);
+        color: var(--sidebar-muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .sidebar-toggle-btn:hover {
+        background: var(--sidebar-surface);
+        color: white;
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .bmjs-sidebar.collapsed .sidebar-toggle-btn i {
+        transform: rotate(180deg);
+    }
+
+    /* Scrollable Nav Area */
+    .sidebar-scroll-area {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding: 24px 16px;
+    }
+
+    .sidebar-scroll-area::-webkit-scrollbar {
+        width: 4px;
+    }
+    .sidebar-scroll-area::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .sidebar-scroll-area::-webkit-scrollbar-thumb {
+        background: var(--sidebar-surface);
+        border-radius: 4px;
+    }
+
+    .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .nav-label {
+        color: var(--sidebar-muted);
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        margin: 16px 0 8px 12px;
+        transition: opacity 0.2s;
+        white-space: nowrap;
+    }
+
+    .bmjs-sidebar.collapsed .nav-label {
+        opacity: 0;
+    }
+
+    .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+        color: var(--sidebar-text);
+        text-decoration: none;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .nav-item i {
+        font-size: 1.1rem;
+        width: 24px;
+        text-align: center;
+        flex-shrink: 0;
+        color: var(--sidebar-muted);
+        transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+    .nav-text {
+        white-space: nowrap;
+        transition: opacity 0.2s ease;
+    }
+
+    .bmjs-sidebar.collapsed .nav-text {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .nav-item:hover {
+        background: var(--sidebar-surface);
+        color: white;
+    }
+
+    .nav-item:hover i {
+        color: white;
+        transform: scale(1.1);
+    }
+
+    .nav-item.active {
+        background: var(--sidebar-accent);
+        color: white;
+        box-shadow: 0 8px 20px -6px rgba(77, 86, 163, 0.4);
+    }
+
+    .nav-item.active i {
+        color: white;
+    }
+    .workspace-switch { margin: 22px 12px 8px; padding-top: 17px; border-top: 1px solid rgba(255,255,255,.09); }
+    .workspace-switch-heading { padding: 0 12px 8px; color: var(--sidebar-muted); font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .workspace-option { position: relative; display: flex; width: 100%; align-items: center; gap: 14px; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--sidebar-muted); font: inherit; font-size: .86rem; text-align: left; cursor: pointer; }
+    .workspace-option i { width: 24px; flex: none; text-align: center; font-size: .95rem; }
+    .workspace-option:hover { background: var(--sidebar-surface); color: #fff; }
+    .workspace-option.is-current { background: rgba(174, 147, 221, .14); color: #fff; font-weight: 600; cursor: default; }
+    .workspace-option.is-current::after { content: ''; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: #c7afea; }
+    .workspace-option:focus-visible { outline: 2px solid #e1c9ff; outline-offset: -2px; }
+    .workspace-option:disabled { opacity: .55; cursor: wait; }
+    .workspace-switch p { margin: 8px 12px; color: #ffd1d1; font-size: .75rem; line-height: 1.4; }
+    .workspace-switch p:empty { display: none; }
+    .bmjs-sidebar.collapsed .workspace-switch { margin: 18px 12px 8px; }
+    .bmjs-sidebar.collapsed .workspace-switch-heading, .bmjs-sidebar.collapsed .workspace-option span, .bmjs-sidebar.collapsed .workspace-option.is-current::after { display: none; }
+    .bmjs-sidebar.collapsed .workspace-option { justify-content: center; padding: 12px 0; }
+
+    /* Footer */
+    .sidebar-footer {
+        padding: 20px;
+        border-top: 1px solid var(--sidebar-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(0, 0, 0, 0.2);
+    }
+
+    .user-profile {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        overflow: hidden;
+    }
+
+    .avatar {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--sidebar-accent), #49346b);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .user-details {
+        white-space: nowrap;
+        transition: opacity 0.2s ease;
+    }
+
+    .bmjs-sidebar.collapsed .user-details {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .user-details h4 {
+        margin: 0 0 2px 0;
+        font-size: 0.9rem;
+        color: white;
+        font-weight: 600;
+    }
+
+    .user-details p {
+        margin: 0;
+        font-size: 0.75rem;
+        color: var(--sidebar-muted);
+    }
+
+    .logout-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--sidebar-surface);
+        color: var(--sidebar-muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        flex-shrink: 0;
+        transition: all 0.2s ease;
+        border: 1px solid transparent;
+    }
+
+    .logout-btn:hover {
+        background: rgba(220, 38, 38, 0.1);
+        color: #ef4444;
+        border-color: rgba(220, 38, 38, 0.2);
+    }
+
+    /* Floating Global Tooltip */
+    .bmjs-floating-tooltip {
+        position: fixed;
+        background: #30213f;
+        color: white;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        font-family: 'Inter', sans-serif;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 9999;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        border: 1px solid rgba(255,255,255,0.05);
+        transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        transform: translateX(-10px);
+        white-space: nowrap;
+    }
+
+    .bmjs-floating-tooltip.show {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    
+    /* Main Content Shift Class - Add this to your main layout container */
+    .sidebar-is-collapsed .main-content {
+        margin-left: var(--sidebar-width-collapsed);
+    }
+    .main-content {
+        margin-left: var(--sidebar-width-expanded);
+        transition: margin-left var(--sidebar-transition);
+    }
+</style>
+
+<!-- ==========================================
+     Sidebar Script Logic
+     ========================================== -->
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const sidebar = document.getElementById("bmjs-sidebar");
+        const toggleBtn = document.getElementById("sidebar-toggle");
+        const tooltipEl = document.getElementById("bmjs-tooltip");
+        const tooltipItems = document.querySelectorAll("[data-tooltip]");
+
+        if (!sidebar) return;
+
+        // 1. Handle Sidebar Collapse State via LocalStorage
+        const isCollapsed = localStorage.getItem("bmss_sidebar_collapsed") === "true";
+        if (isCollapsed) {
+            sidebar.classList.add("collapsed");
+            document.body.classList.add("sidebar-is-collapsed");
+        }
+
+        if (toggleBtn) {
+            toggleBtn.addEventListener("click", () => {
+                sidebar.classList.toggle("collapsed");
+                document.body.classList.toggle("sidebar-is-collapsed");
+                
+                // Hide any active tooltips immediately upon toggle
+                tooltipEl.classList.remove("show");
+                
+                // Save state
+                localStorage.setItem("bmss_sidebar_collapsed", sidebar.classList.contains("collapsed"));
+            });
+        }
+
+        // 2. Set Active Nav Item based on URL
+        const currentPath = window.location.pathname.split("/").pop() || "dashboard.php";
+        const navItems = sidebar.querySelectorAll(".nav-item");
+
+        navItems.forEach(item => {
+            const href = item.getAttribute("href");
+            if (href && href.includes(currentPath)) {
+                item.classList.add("active");
+            } else {
+                item.classList.remove("active");
+            }
+        });
+
+        // 3. Floating Tooltip Logic (Appended to body to avoid overflow issues)
+        let tooltipTimeout;
+
+        tooltipItems.forEach(item => {
+            item.addEventListener("mouseenter", (e) => {
+                // Only show tooltip if sidebar is collapsed
+                if (!sidebar.classList.contains("collapsed")) return;
+
+                const tooltipText = item.getAttribute("data-tooltip");
+                if (!tooltipText) return;
+
+                tooltipEl.textContent = tooltipText;
+                
+                // Calculate position relative to the viewport
+                const rect = item.getBoundingClientRect();
+                
+                // Position to the right of the item, vertically centered
+                tooltipEl.style.top = `${rect.top + (rect.height / 2) - (tooltipEl.offsetHeight / 2)}px`;
+                tooltipEl.style.left = `${rect.right + 16}px`; 
+
+                clearTimeout(tooltipTimeout);
+                tooltipEl.classList.add("show");
+            });
+
+            item.addEventListener("mouseleave", () => {
+                tooltipTimeout = setTimeout(() => {
+                    tooltipEl.classList.remove("show");
+                }, 100);
+            });
+            
+            // Hide on click as well
+            item.addEventListener("click", () => {
+                tooltipEl.classList.remove("show");
+            });
+        });
+    });
+</script>

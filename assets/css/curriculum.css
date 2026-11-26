@@ -1,0 +1,106 @@
+.curriculum-workspace {
+    --curriculum-ink: #24213b;
+    --curriculum-muted: #625d73;
+    --curriculum-accent: #514080;
+    --curriculum-border: #e4dfed;
+    background: #f7f6fb;
+    color: var(--curriculum-ink);
+    font-family: Inter, sans-serif;
+}
+.curriculum-workspace .planner-main { max-width: 83rem; }
+.curriculum-workspace h1,
+.curriculum-workspace h2 { font-family: Outfit, Inter, sans-serif; }
+.curriculum-hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    border-radius: 1.25rem;
+    padding: clamp(1.3rem, 4vw, 2.5rem);
+    background: radial-gradient(ellipse at 96% 0%, #645496 0%, transparent 69%), #30254f;
+    color: white;
+}
+.curriculum-hero h1 { margin: .3rem 0 .45rem; font-size: clamp(2rem, 4vw, 3.3rem); line-height: 1.05; font-weight: 700; }
+.curriculum-hero p { max-width: 47ch; color: #ebe5f8; font-size: .94rem; line-height: 1.6; }
+.curriculum-hero .curriculum-context { color: #e0d5f7; font-size: .78rem; font-weight: 600; }
+.curriculum-context span { margin: 0 .15rem; color: #baacd7; }
+.curriculum-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; }
+.curriculum-year { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .7rem; border: 1px solid #a99ac8; border-radius: .55rem; font-size: .83rem; }
+.curriculum-hero .planner-button { background: #fff; color: #30254f; }
+.curriculum-hero .planner-button:hover { background: #ebe2ff; }
+.curriculum-status { margin-top: .9rem; padding: .8rem 1rem; border-radius: .7rem; background: #eee9f7; color: var(--curriculum-muted); font-size: .875rem; }
+.curriculum-status:empty { display: none; }
+.curriculum-status[data-error] { background: #fff0ed; color: #812a36; }
+.curriculum-status a { margin-left: .65rem; }
+.curriculum-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.curriculum-metric { display: grid; align-content: start; gap: .45rem; min-width: 0; padding: 1.2rem; background: #fff; border: 1px solid var(--curriculum-border); border-radius: 1rem; }
+.curriculum-metric:hover { border-color: #9584bb; }
+.curriculum-metric span { color: var(--curriculum-accent); font-size: .84rem; font-weight: 700; }
+.curriculum-metric span i { margin-right: .25rem; }
+.curriculum-metric strong { font-size: 2rem; line-height: 1; letter-spacing: -.045em; }
+.curriculum-metric small { color: var(--curriculum-muted); font-size: .8rem; }
+.curriculum-overview-detail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: stretch; }
+.curriculum-panel { padding: clamp(1rem, 2.5vw, 1.55rem); }
+.curriculum-panel h2 { font-size: 1.35rem; font-weight: 650; line-height: 1.25; }
+.curriculum-panel-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .65rem 1rem; }
+.curriculum-review { background: #f0ebfa; }
+.curriculum-review > i { padding: .65rem; border-radius: .65rem; background: #fff; color: var(--curriculum-accent); }
+.curriculum-review h2 { margin: .65rem 0 .4rem; }
+.curriculum-review p { color: var(--curriculum-muted); font-size: .9rem; line-height: 1.65; }
+.curriculum-review .curriculum-link { display: inline-block; margin-top: .65rem; }
+.curriculum-link { color: #4e397d; font-size: .84rem; font-weight: 700; }
+.curriculum-link:hover { text-decoration: underline; }
+.curriculum-link i { margin-left: .2rem; }
+.curriculum-toolbar { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .85rem; margin: 1.15rem 0; }
+.curriculum-toolbar > label { font-size: .83rem; font-weight: 650; }
+.curriculum-toolbar select, .curriculum-toolbar input[type=search] { display: block; min-width: min(13rem, 100%); width: 100%; margin-top: .35rem; padding: .55rem .7rem; border: 1px solid #cfc7dd; border-radius: .6rem; background: #fff; font-size: .9rem; font-weight: 400; }
+.curriculum-toolbar label { max-width: 100%; min-width: 0; }
+.curriculum-toolbar .curriculum-toggle { display: flex; align-items: center; gap: .5rem; min-height: 2.4rem; }
+.curriculum-toolbar input[type=checkbox] { accent-color: var(--curriculum-accent); }
+.curriculum-option-search { min-width: 0; max-width: 100%; }
+.curriculum-option-search label { display: block; font-size: .83rem; font-weight: 650; }
+.curriculum-option-search input[type=search],
+.curriculum-option-search select { display: block; width: 100%; margin-top: .35rem; min-height: 2.5rem; padding: .45rem .65rem; border: 1px solid #cfc7dd; border-radius: .55rem; background: #fff; font-size: .875rem; }
+.curriculum-option-search input:disabled { background: #f4f1f8; }
+.curriculum-option-search option[hidden] { display: none; }
+.curriculum-option-search-status { margin-top: .3rem; font-size: .75rem; color: var(--curriculum-muted); }
+.curriculum-option-search-status:empty { display: none; }
+.curriculum-toolbar > .curriculum-option-search { flex: 0 1 16rem; }
+.curriculum-summary { color: var(--curriculum-muted); font-size: .85rem; font-weight: 600; }
+.curriculum-table-wrap { overflow-x: auto; border: 1px solid var(--curriculum-border); border-radius: .75rem; }
+.curriculum-table { width: 100%; text-align: left; font-size: .875rem; }
+.curriculum-table thead { background: #f4f0fa; color: #40345c; }
+.curriculum-table th, .curriculum-table td { padding: .7rem .85rem; }
+.curriculum-table tbody tr + tr { border-top: 1px solid var(--curriculum-border); }
+.curriculum-table tbody th { font-weight: 650; }
+.curriculum-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.curriculum-chip { display: inline-flex; padding: .2rem .5rem; border-radius: .35rem; background: #ecf6f0; color: #23563e; font-size: .78rem; font-weight: 650; }
+.curriculum-chip.missing { background: #fff1e2; color: #854619; }
+.curriculum-activity { margin: .6rem 0 0; list-style: none; }
+.curriculum-activity-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .45rem 1rem; padding: .8rem 0; }
+.curriculum-activity li + li { border-top: 1px solid var(--curriculum-border); }
+.curriculum-activity-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .5rem; color: var(--curriculum-muted); font-size: .78rem; }
+.curriculum-activity h3 { font-size: .94rem; font-weight: 650; }
+.curriculum-activity p { flex-basis: 100%; }
+.curriculum-tag { padding: .15rem .45rem; border-radius: .35rem; background: #f3eaf4; color: #694366; }
+.curriculum-empty { padding: 1rem 0; font-size: .9rem; color: var(--curriculum-muted); }
+.curriculum-feedback-summary { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1rem; }
+.curriculum-feedback-stat { flex: 1 1 8rem; display: grid; gap: .2rem; padding: .7rem .85rem; border-radius: .65rem; background: #f3effa; font-size: .8rem; color: var(--curriculum-muted); }
+.curriculum-feedback-stat strong { font-size: 1.4rem; line-height: 1.2; color: var(--curriculum-ink); }
+.curriculum-comments-heading { margin-top: 1.2rem; font-weight: 700; }
+.curriculum-library-toolbar label:first-child { flex: 1 1 16rem; }
+.curriculum-workspace .planner-card { padding: 1rem 1.15rem; border-color: var(--curriculum-border); background: #fff; }
+.curriculum-workspace .planner-form { gap: 1rem; margin-top: 0; }
+.curriculum-workspace .planner-form > label { max-width: 36rem; }
+.curriculum-workspace .planner-audience { margin-top: .3rem; }
+.curriculum-workspace #bmjs-sidebar .nav-item.active { box-shadow: inset 3px 0 #ad98e5; }
+.curriculum-workspace :is(a, button, input, select):focus-visible { outline: 2px solid #7b60b1; outline-offset: 3px; }
+.curriculum-workspace .curriculum-hero :focus-visible { outline-color: #f0dcff; }
+@media (max-width: 1000px) { .curriculum-overview-detail { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+    .curriculum-metrics { grid-template-columns: 1fr; gap: .65rem; }
+    .curriculum-metric { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .curriculum-metric small { grid-column: 1 / -1; }
+    .curriculum-table th, .curriculum-table td { padding: .55rem .65rem; }
+}

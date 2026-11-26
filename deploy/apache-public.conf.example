@@ -1,0 +1,33 @@
+# Include in the separate PUBLIC Apache instance after replacing every example
+# path/domain and installing the certificate. Enable mod_ssl, mod_headers,
+# mod_rewrite and the PHP handler in that instance's main configuration.
+# Do not include XAMPP dashboard/phpMyAdmin aliases in the public instance.
+# Configure Listen for ports 80 and 443 once in the instance's main config.
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off
+
+<VirtualHost *:80>
+    ServerName portal.example.com
+    Redirect permanent / https://portal.example.com/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName portal.example.com
+    DocumentRoot "C:/xampp/htdocs/bmss-portal"
+    SSLEngine On
+    SSLProtocol -all +TLSv1.2 +TLSv1.3
+    SSLCertificateFile "C:/bmss-private/tls/fullchain.pem"
+    SSLCertificateKeyFile "C:/bmss-private/tls/privkey.pem"
+    Header always set Strict-Transport-Security "max-age=31536000"
+    ErrorLog "logs/bmss-public-error.log"
+    CustomLog "logs/bmss-public-access.log" combined
+    <Directory "C:/xampp/htdocs/bmss-portal">
+        Options -Indexes
+        AllowOverride All
+        Require all granted
+    </Directory>
+    <LocationMatch "^/(phpmyadmin|dashboard|xampp|webalizer|server-status|server-info)(/|$)">
+        Require all denied
+    </LocationMatch>
+</VirtualHost>

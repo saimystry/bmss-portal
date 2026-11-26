@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i ./assets/css/input.css -o ./assets/css/app.css --minify",
+    "build:vendor": "node -e \"const fs=require('fs');fs.mkdirSync('assets/js',{recursive:true});for(const [source,target] of [['exceljs/dist/exceljs.min.js','exceljs.min.js'],['exceljs/LICENSE','EXCELJS-LICENSE.txt'],['jspdf/dist/jspdf.umd.min.js','jspdf.umd.min.js'],['jspdf/LICENSE','JSPDF-LICENSE.txt'],['html2canvas/dist/html2canvas.min.js','html2canvas.min.js'],['html2canvas/LICENSE','HTML2CANVAS-LICENSE.txt'],['jszip/dist/jszip.min.js','jszip.min.js'],['jszip/LICENSE.markdown','JSZIP-LICENSE.txt']])fs.copyFileSync('node_modules/'+source,'assets/js/'+target)\""
+  },
+  "dependencies": {
+    "exceljs": "4.4.0",
+    "html2canvas": "1.4.1",
+    "jspdf": "4.2.1",
+    "jszip": "3.10.2"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.0",
+    "tailwindcss": "4.3.0"
+  }
+}

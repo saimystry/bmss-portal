@@ -1,0 +1,56 @@
+/* Shared portal layout. Report iframe documents retain their print dimensions. */
+.main-wrapper, .main-wrapper main, .main-wrapper main .grid > *, dialog .grid > * { min-width: 0; }
+.bmjs-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.bmjs-table-scroll:focus-visible { outline: 2px solid #4d56a3; outline-offset: 2px; }
+.bmjs-mobile-menu, .bmjs-nav-backdrop { display: none; }
+.bmjs-preview-hint { display: none; }
+
+@media (max-width: 1023px) {
+    .main-wrapper, body.sidebar-collapsed .main-wrapper { margin-left: 0 !important; width: 100%; }
+    #bmjs-sidebar, #bmjs-sidebar.collapsed {
+        width: min(280px, calc(100vw - 48px)); height: 100dvh;
+        transform: translateX(-105%); visibility: hidden;
+        transition: transform .2s ease, visibility .2s;
+    }
+    body.bmjs-nav-open #bmjs-sidebar { transform: translateX(0); visibility: visible; }
+    body.bmjs-nav-open { overflow: hidden; }
+    #bmjs-sidebar.collapsed .brand-text, #bmjs-sidebar.collapsed .nav-text,
+    #bmjs-sidebar.collapsed .nav-label, #bmjs-sidebar.collapsed .user-details { opacity: 1; width: auto; display: block; pointer-events: auto; }
+    #bmjs-sidebar.collapsed .sidebar-header { padding: 0 20px; justify-content: space-between; }
+    #bmjs-sidebar.collapsed .nav-item { justify-content: flex-start; padding: 14px 16px; }
+    #bmjs-sidebar.collapsed .sidebar-footer { padding: 20px; }
+    #bmjs-sidebar.collapsed .user-profile { gap: 12px; }
+    #bmjs-sidebar.collapsed .logout-btn { display: flex; }
+    #bmjs-sidebar .sidebar-toggle-btn { min-width: 40px; min-height: 40px; }
+    #bmjs-sidebar .sidebar-toggle-btn i::before { content: "\f00d"; }
+    #bmjs-sidebar.collapsed .brand-text { transform: none; }
+    #bmjs-tooltip { display: none; }
+    .bmjs-mobile-menu { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 44px; min-height: 44px; border: 1px solid #d4cce3; border-radius: 10px; background: #fff; color: #49346b; font-size: 20px; cursor: pointer; }
+    .bmjs-nav-backdrop { position: fixed; inset: 0; z-index: 999; border: 0; background: rgb(0 0 0 / .45); }
+    body.bmjs-nav-open .bmjs-nav-backdrop { display: block; }
+    .main-wrapper > header { height: auto !important; min-height: 80px; gap: 10px; padding: 12px 16px; flex-wrap: wrap; }
+    .main-wrapper > header > div:not(.bmjs-notification-wrapper) { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+    .main-wrapper > header > span { max-width: 100%; white-space: normal; }
+    .main-wrapper main :where(h1, h2, h3, p, code) { overflow-wrap: anywhere; }
+    .main-wrapper main :where(input, select, textarea), dialog :where(input, select, textarea) { max-width: 100%; min-width: 0; }
+    .main-wrapper main :where(.flex) { min-width: 0; }
+    .bmjs-preview-hint { display: block; padding: 8px 16px; font-size: 12px; color: #605871; background: #faf7f5; }
+}
+
+@media (max-width: 639px) {
+    .main-wrapper > main { padding: 20px 16px; }
+    .main-wrapper main h1 { font-size: 1.75rem; line-height: 1.2; }
+    .main-wrapper main [role="tablist"] { max-width: 100%; overflow-x: auto; }
+    .main-wrapper main :where(input, select, textarea), dialog :where(input, select, textarea) { font-size: 16px; }
+    .main-wrapper main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), dialog input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px; }
+    .main-wrapper main button, .main-wrapper main select, dialog button { min-height: 44px; }
+    .main-wrapper main .flex > :where(input, select, textarea) { flex-shrink: 1; }
+    dialog[open] { max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; }
+    dialog > :where(form, div) { min-width: 0; }
+    dialog :where(.flex:not(.flex-col)) { flex-wrap: wrap; }
+    #template-code { width: 100%; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bmjs-sidebar { transition: none; }
+}

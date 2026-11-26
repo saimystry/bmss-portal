@@ -1,0 +1,30 @@
+/* Explicit page styles: do not depend on unbuilt utility classes. */
+.ops-page{font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.5}
+.ops-page .main-wrapper{display:flex;flex-direction:column;transition:margin-left var(--sidebar-transition,.4s);min-width:0}
+.ops-page .ops-page-header{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:124px;padding:24px 32px;border-bottom:1px solid #e0daed;background:#fff;box-shadow:0 2px 8px #28223a04}
+.ops-page-heading{display:flex;align-items:center;gap:16px;min-width:0}
+.ops-page-icon{display:flex;align-items:center;justify-content:center;flex:0 0 52px;width:52px;height:52px;background:#efecfa;color:#4d4389;border:1px solid #e3dcf4;border-radius:16px;font-size:22px}
+.ops-eyebrow{margin:0 0 5px;color:#4d4389;font-size:10px;font-weight:750;letter-spacing:.13em;text-transform:uppercase}
+.ops-page-header h1{margin:0;color:#28223a;font-family:Outfit,Inter,Arial,sans-serif;font-size:30px;font-weight:750;line-height:1.2;letter-spacing:-.025em}
+.ops-page-description{margin:7px 0 0;color:#655e75;font-size:13px;line-height:1.5}
+.ops-page .ops-shell{width:100%;max-width:1400px;flex:1;margin:0 auto;padding:28px 32px 40px}
+.ops-page .ops-panel{padding:24px;box-shadow:0 3px 12px #28223a03}
+.ops-page .ops-heading{margin:0 0 8px;line-height:1.3;letter-spacing:-.015em}
+.ops-page .ops-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:4px 0 22px;padding:6px;background:#efecf5;border:1px solid #e0daed;border-radius:14px;overflow:visible}
+.ops-page .ops-tabs .ops-button{min-width:0;border-color:transparent;background:transparent;white-space:normal;padding:11px 8px;color:#655c76;font-size:12px}
+.ops-page .ops-tabs .ops-button[aria-selected=true]{background:#49346b;color:#fff;box-shadow:0 2px 5px #49346b26}
+.ops-page .ops-button{min-height:40px;transition:background .15s,border-color .15s,box-shadow .15s}
+.ops-page .ops-button:not(:disabled):hover{border-color:#a29bc9;background:#f1eef9}
+.ops-page .ops-button.primary:not(:disabled):hover,.ops-page .ops-tabs .ops-button[aria-selected=true]:hover{background:#38264f;color:#fff}
+.ops-page .ops-field input,.ops-page .ops-field select,.ops-page .ops-field textarea{width:100%;min-height:42px;border-color:#ddd6e8;color:#28223a;line-height:1.5}
+.ops-page :is(button,a,input,select,textarea):focus-visible{outline:3px solid #6d65a566;outline-offset:2px}
+.ops-page .ops-panel>h3{margin:24px 0 14px;font-size:15px;font-weight:700}
+.ops-page .ops-table{margin-top:14px}
+.ops-page .ops-table th{background:#f8f7fc;letter-spacing:.04em}
+.ops-page .ops-table td{padding-top:13px;padding-bottom:13px}
+.ops-page .ops-tag{background:#f8f7fc;border-color:#e0daed;color:#655c76}
+.ops-page .ops-card{padding:18px;border-color:#e5e0ee;background:#fff}
+@media(max-width:1100px){.ops-page .ops-page-header{padding:22px 24px}.ops-page .ops-shell{padding:24px}}
+@media(max-width:767px){.ops-page .ops-page-header{position:relative;min-height:112px;padding:22px 16px;gap:12px}.ops-page-heading{gap:12px}.ops-page-icon{flex-basis:42px;width:42px;height:42px;border-radius:12px;font-size:18px}.ops-page-header h1{font-size:25px}.ops-page-description{font-size:12px}.ops-page .ops-shell{padding:20px 16px 28px}.ops-page .ops-panel{padding:18px}.ops-page .ops-grid{grid-template-columns:1fr}.ops-page .ops-tabs{margin-bottom:18px}.ops-page .ops-heading{font-size:19px}.ops-page .ops-field{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.ops-page .main-wrapper,.ops-page .ops-button{transition:none}}
+@media print{.ops-page .ops-page-header{display:none}.ops-page .ops-shell{padding:0}.ops-page .ops-panel{box-shadow:none}}
