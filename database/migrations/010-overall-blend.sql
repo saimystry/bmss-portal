@@ -1,4 +1,4 @@
-USE bmjs_school;
+USE bmss;
 
 ALTER TABLE assessments
     MODIFY mode ENUM('standalone', 'calculated', 'overall_blend') NOT NULL DEFAULT 'standalone';

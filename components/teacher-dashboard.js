@@ -140,9 +140,10 @@
                 if (!hasMarks) continue;
                 const score = (assessment.components.fa ? (Number.isFinite(formative) ? formative : 0) : 0) +
                     (assessment.components.sa ? (Number.isFinite(summative) ? summative : 0) : 0);
+                const denominator = Number(row.eligible_maximum ?? assessment.maximum);
                 const percentage = row.effective_percentage !== null && row.effective_percentage !== undefined
                     ? Math.max(0, Math.min(100, Number(row.effective_percentage)))
-                    : Math.max(0, Math.min(100, score / Number(row.eligible_maximum ?? assessment.maximum) * 100));
+                    : (denominator > 0 ? Math.max(0, Math.min(100, score / denominator * 100)) : 0);
                 scoredRows.push({ subject: row.subject_name, percentage });
             }
         }

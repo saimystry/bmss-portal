@@ -1,3 +1,3 @@
-USE bmjs_school;
+USE bmss;
 
 ALTER TABLE students ADD COLUMN phone VARCHAR(40) NULL;

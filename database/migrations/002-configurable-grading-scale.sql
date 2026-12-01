@@ -1,4 +1,4 @@
-USE bmjs_school;
+USE bmss;
 
 CREATE TABLE IF NOT EXISTS numeric_grade_bands (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

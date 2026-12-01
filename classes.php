@@ -25,7 +25,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'page
             flex-direction: column;
         }
         body.sidebar-collapsed .main-wrapper { margin-left: var(--sidebar-width-collapsed); }
-        @media (max-width: 767px) {
+        @media (max-width: 1023px) {
             .main-wrapper, body.sidebar-collapsed .main-wrapper { margin-left: 0; }
         }
         .assignment-card { animation: card-enter 240ms ease-out both; }

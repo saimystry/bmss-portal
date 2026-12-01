@@ -13,6 +13,7 @@ require_once __DIR__ . '/payroll.php';
 require_once __DIR__ . '/accounts-reconciliation.php';
 require_once __DIR__ . '/accounts-automation.php';
 require_once __DIR__ . '/fee-exports.php';
+require_once __DIR__ . '/rate-limiter.php';
 
 final class ApiController
 {
@@ -30,12 +31,14 @@ final class ApiController
     use FeeExports;
     private PDO $db;
     private StudentExceptions $exceptions;
+    private RateLimiter $rateLimiter;
     private ?array $assessmentAvailability = null;
 
     public function __construct(PDO $db)
     {
         $this->db = $db;
         $this->exceptions = new StudentExceptions($db);
+        $this->rateLimiter = new RateLimiter($db);
     }
 
     public function dispatch(string $method, string $path): void
@@ -54,7 +57,12 @@ final class ApiController
             Auth::verifyCsrf();
         }
 
+        // Rate limiting (skip for auth endpoints which have their own)
         $resource = $parts[0] ?? '';
+        if ($resource !== 'auth') {
+            $identifier = 'user:' . $user['id'] . ':' . $resource;
+            $this->rateLimiter->checkLimit($identifier, 100, 60); // 100 requests per minute per user per resource
+        }
         match ($resource) {
             'planners' => $this->planners($method, $parts),
             'bootstrap' => $this->bootstrap($method),
@@ -3220,9 +3228,11 @@ final class ApiController
             $currentTermWeight = 100 - $appliedSourceWeight - $excludedWeight;
             $currentTermPercentage = (((float)$fa + (float)$sa) / $targetMaximum) * 100;
             $effective += $currentTermPercentage * $currentTermWeight / 100;
-            $eligibleMaximum=$targetMaximum*(100-$excludedWeight)/100;
-            $effective=$effective/(100-$excludedWeight)*100;
-            $effective = round($effective, 4);
+            // Eligible maximum is the target maximum scaled by the included weight percentage
+            // Protect against division by zero when excludedWeight >= 100 (should not happen with valid config)
+            $includedWeight = max(0.01, 100 - $excludedWeight);
+            $eligibleMaximum = $targetMaximum * $includedWeight / 100;
+            $effective = $includedWeight > 0 ? round($effective / $includedWeight * 100, 4) : 0;
             $update->execute([
                 $effective,
                 $this->gradeForPercentage($effective, $gradingScale),
@@ -3847,8 +3857,13 @@ final class ApiController
                 if ($this->unresolvedAttendanceRows($resultId, $this->currentRevisionId($resultId, (int)$result['current_revision'])) !== []) {
                     throw new HttpError(409, 'Resolve all attendance exceptions before approving this result.');
                 }
+                // Re-approval: validate current data and log audit
+                $revisionId = $this->currentRevisionId($resultId, (int)$result['current_revision']);
+                $this->validateCompleteRevision($result, ['id' => (int)$result['assessment_id'], 'structure_version_id' => (int)$result['structure_version_id'], 'teacher_comments' => (int)$result['teacher_comments'] === 1], $revisionId);
+                $this->writeAudit($actor, 'result_reapproved', 'result_set', (string)$resultId, ['revision_id' => $revisionId, 'note' => $note]);
+                $this->writeApproval($resultId, $revisionId, $actor, 'reapproved', $note);
                 $this->db->commit();
-                Http::json(['success' => true, 'action' => $action]);
+                Http::json(['success' => true, 'action' => 'reapproved']);
             }
             if ($actor['role'] === 'admin' && !in_array($result['status'], ['submitted', 'approved'], true)) {
                 throw new HttpError(403, 'The teacher must resubmit returned results before Admin review.');
@@ -4177,7 +4192,11 @@ final class ApiController
             if ($this->exceptions->find((int)$record['student_id'],(int)$result['offering_id'],(int)$assessment['id'])) continue;
             if ($record['exam_attendance']==='exempt') {
                 $definition=$this->exceptions->assessment((int)$assessment['id']);
-                if (($definition['mode']??'')==='calculated' && $record['formative_marks']===null && $record['summative_marks']===null) continue;
+                // For calculated assessments, marks are computed from source assessments
+                // Null marks are expected - the computed effective_percentage will be used
+                if (($definition['mode']??'')==='calculated') {
+                    if ($record['effective_percentage']!==null || $record['eligible_maximum']!==null) continue;
+                }
                 throw new HttpError(422,'An exceptional case was revoked. Enter eligible marks before approval.');
             }
             if ($commentsRequired && trim((string)($record['teacher_comment'] ?? '')) === '') {
@@ -4479,6 +4498,29 @@ final class ApiController
                 ]);
                 $status = $this->studentStatus($row['status'] ?? 'active');
                 $phone = $this->nullableString($row['phone'] ?? null, 40);
+                $guardianName = $this->nullableString($row['guardian_name'] ?? null, 180);
+                $guardianPhone = $this->nullableString($row['guardian_phone'] ?? null, 40);
+                $dateOfBirth = $this->nullableDate($row['date_of_birth'] ?? null);
+                $gender = $this->nullableString($row['gender'] ?? null, 30);
+                $startsOn = $this->nullableDate($row['starts_on'] ?? null);
+                $endsOn = $status === 'sor'
+                    ? ($this->nullableDate($row['ends_on'] ?? null) ?? date('Y-m-d'))
+                    : $this->nullableDate($row['ends_on'] ?? null);
+
+                // Family fields
+                $fatherName = $this->nullableString($row['father_name'] ?? null, 180);
+                $fatherPhone = $this->nullableString($row['father_phone'] ?? null, 40);
+                $fatherOccupation = $this->nullableString($row['father_occupation'] ?? null, 150);
+                $fatherEmail = $this->nullableString($row['father_email'] ?? null, 254);
+                $motherName = $this->nullableString($row['mother_name'] ?? null, 180);
+                $motherPhone = $this->nullableString($row['mother_phone'] ?? null, 40);
+                $motherOccupation = $this->nullableString($row['mother_occupation'] ?? null, 150);
+                $motherEmail = $this->nullableString($row['mother_email'] ?? null, 254);
+                $emergencyName = $this->nullableString($row['emergency_name'] ?? null, 180);
+                $emergencyRelationship = $this->nullableString($row['emergency_relationship'] ?? null, 80);
+                $emergencyPhone = $this->nullableString($row['emergency_phone'] ?? null, 40);
+                $homeAddress = $this->nullableString($row['home_address'] ?? null, 300);
+
                 $admissionKey = mb_strtolower($admissionNumber);
                 if (isset($seenAdmissions[$admissionKey])) {
                     throw new HttpError(422, 'Admission number is duplicated in this spreadsheet.');
@@ -4493,9 +4535,26 @@ final class ApiController
                     'admission_number' => $admissionNumber,
                     'full_name' => $fullName,
                     'phone' => $phone,
+                    'guardian_name' => $guardianName,
+                    'guardian_phone' => $guardianPhone,
+                    'date_of_birth' => $dateOfBirth,
+                    'gender' => $gender,
                     'section_id' => (int)$sectionId,
                     'status' => $status,
-                    'ends_on' => $status === 'sor' ? date('Y-m-d') : null,
+                    'starts_on' => $startsOn,
+                    'ends_on' => $endsOn,
+                    'father_name' => $fatherName,
+                    'father_phone' => $fatherPhone,
+                    'father_occupation' => $fatherOccupation,
+                    'father_email' => $fatherEmail,
+                    'mother_name' => $motherName,
+                    'mother_phone' => $motherPhone,
+                    'mother_occupation' => $motherOccupation,
+                    'mother_email' => $motherEmail,
+                    'emergency_name' => $emergencyName,
+                    'emergency_relationship' => $emergencyRelationship,
+                    'emergency_phone' => $emergencyPhone,
+                    'home_address' => $homeAddress,
                 ];
             } catch (HttpError $error) {
                 throw new HttpError($error->status, "Row $rowNumber: " . $error->getMessage());
@@ -4504,11 +4563,23 @@ final class ApiController
 
         $this->db->beginTransaction();
         try {
-            $insertStudent = $this->db->prepare('INSERT INTO students (admission_number, full_name, phone) VALUES (?, ?, ?)');
+            $insertStudent = $this->db->prepare('INSERT INTO students (admission_number, full_name, phone, date_of_birth, gender, guardian_name, guardian_phone) VALUES (?, ?, ?, ?, ?, ?, ?)');
             $insertAdmission = $this->db->prepare('INSERT INTO student_admission_number_history (admission_number, student_id) VALUES (?, ?)');
-            $insertEnrollment = $this->db->prepare('INSERT INTO student_enrollments (student_id, academic_year_id, section_id, status, ends_on) VALUES (?, ?, ?, ?, ?)');
+            $insertEnrollment = $this->db->prepare('INSERT INTO student_enrollments (student_id, academic_year_id, section_id, status, starts_on, ends_on) VALUES (?, ?, ?, ?, ?, ?)');
+            $insertFamily = $this->db->prepare('
+                INSERT INTO student_family_profiles (student_id, father_name, father_phone, father_occupation, father_email, mother_name, mother_phone, mother_occupation, mother_email, emergency_name, emergency_relationship, emergency_phone, home_address)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ');
             foreach ($normalized as $student) {
-                $insertStudent->execute([$student['admission_number'], $student['full_name'], $student['phone']]);
+                $insertStudent->execute([
+                    $student['admission_number'],
+                    $student['full_name'],
+                    $student['phone'],
+                    $student['date_of_birth'],
+                    $student['gender'],
+                    $student['guardian_name'],
+                    $student['guardian_phone'],
+                ]);
                 $studentId = (int)$this->db->lastInsertId();
                 $insertAdmission->execute([$student['admission_number'], $studentId]);
                 $insertEnrollment->execute([
@@ -4516,7 +4587,23 @@ final class ApiController
                     $year['id'],
                     $student['section_id'],
                     $student['status'],
+                    $student['starts_on'],
                     $student['ends_on'],
+                ]);
+                $insertFamily->execute([
+                    $studentId,
+                    $student['father_name'],
+                    $student['father_phone'],
+                    $student['father_occupation'],
+                    $student['father_email'],
+                    $student['mother_name'],
+                    $student['mother_phone'],
+                    $student['mother_occupation'],
+                    $student['mother_email'],
+                    $student['emergency_name'],
+                    $student['emergency_relationship'],
+                    $student['emergency_phone'],
+                    $student['home_address'],
                 ]);
                 $this->writeAudit($actor, 'student_created', 'student', (string)$studentId, [
                     'admission_number' => $student['admission_number'],

@@ -1,4 +1,4 @@
-USE bmjs_school;
+USE bmss;
 
 CREATE TABLE IF NOT EXISTS login_attempt_limits (
     bucket_hash BINARY(32) NOT NULL,

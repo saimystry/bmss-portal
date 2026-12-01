@@ -458,12 +458,28 @@
         const fieldsByHeader = {
             admissionnumber: "admission_number",
             fullname: "full_name",
+            dateofbirth: "date_of_birth",
+            gender: "gender",
+            phone: "phone",
+            guardianname: "guardian_name",
+            guardianphone: "guardian_phone",
             class: "class_name",
             section: "section_name",
-            phone: "phone",
-            phoneoptional: "phone",
             status: "status",
-            statusoptional: "status"
+            enrollmentstart: "starts_on",
+            enrollmentend: "ends_on",
+            fathername: "father_name",
+            fatherphone: "father_phone",
+            fatheroccupation: "father_occupation",
+            fatheremail: "father_email",
+            mothername: "mother_name",
+            motherphone: "mother_phone",
+            motheroccupation: "mother_occupation",
+            motheremail: "mother_email",
+            emergencycontactname: "emergency_name",
+            emergencyrelationship: "emergency_relationship",
+            emergencyphone: "emergency_phone",
+            homeaddress: "home_address"
         };
         sheet.getRow(1).eachCell((cell, columnNumber) => {
             const field = fieldsByHeader[normalizeHeader(excelCellText(cell, 1))];
@@ -487,7 +503,25 @@
                 row_number: rowNumber,
                 ...record,
                 status: record.status || "active",
-                phone: record.phone || null
+                phone: record.phone || null,
+                guardian_phone: record.guardian_phone || null,
+                date_of_birth: record.date_of_birth || null,
+                gender: record.gender || null,
+                guardian_name: record.guardian_name || null,
+                starts_on: record.starts_on || null,
+                ends_on: record.ends_on || null,
+                father_name: record.father_name || null,
+                father_phone: record.father_phone || null,
+                father_occupation: record.father_occupation || null,
+                father_email: record.father_email || null,
+                mother_name: record.mother_name || null,
+                mother_phone: record.mother_phone || null,
+                mother_occupation: record.mother_occupation || null,
+                mother_email: record.mother_email || null,
+                emergency_name: record.emergency_name || null,
+                emergency_relationship: record.emergency_relationship || null,
+                emergency_phone: record.emergency_phone || null,
+                home_address: record.home_address || null,
             });
         });
         if (!rows.length) throw new Error("The Students worksheet has no student rows to import.");
@@ -503,36 +537,89 @@
             sheet.columns = [
                 { header: "Admission Number", key: "admission_number", width: 24 },
                 { header: "Full Name", key: "full_name", width: 30 },
+                { header: "Date of Birth (YYYY-MM-DD)", key: "date_of_birth", width: 22 },
+                { header: "Gender", key: "gender", width: 15 },
+                { header: "Phone", key: "phone", width: 22 },
+                { header: "Guardian Name", key: "guardian_name", width: 25 },
+                { header: "Guardian Phone", key: "guardian_phone", width: 22 },
                 { header: "Class", key: "class_name", width: 18 },
                 { header: "Section", key: "section_name", width: 18 },
-                { header: "Phone (Optional)", key: "phone", width: 22 },
-                { header: "Status (Optional)", key: "status", width: 22 }
+                { header: "Status", key: "status", width: 18 },
+                { header: "Enrollment Start (YYYY-MM-DD)", key: "starts_on", width: 25 },
+                { header: "Enrollment End (YYYY-MM-DD)", key: "ends_on", width: 25 },
+                { header: "Father Name", key: "father_name", width: 25 },
+                { header: "Father Phone", key: "father_phone", width: 22 },
+                { header: "Father Occupation", key: "father_occupation", width: 22 },
+                { header: "Father Email", key: "father_email", width: 30 },
+                { header: "Mother Name", key: "mother_name", width: 25 },
+                { header: "Mother Phone", key: "mother_phone", width: 22 },
+                { header: "Mother Occupation", key: "mother_occupation", width: 22 },
+                { header: "Mother Email", key: "mother_email", width: 30 },
+                { header: "Emergency Contact Name", key: "emergency_name", width: 25 },
+                { header: "Emergency Relationship", key: "emergency_relationship", width: 22 },
+                { header: "Emergency Phone", key: "emergency_phone", width: 22 },
+                { header: "Home Address", key: "home_address", width: 40 },
             ];
             sheet.views = [{ state: "frozen", ySplit: 1 }];
-            sheet.autoFilter = "A1:F1";
+            sheet.autoFilter = "A1:X1";
             sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
             sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF6B0B14" } };
             sheet.getColumn("admission_number").numFmt = "@";
             sheet.getColumn("phone").numFmt = "@";
+            sheet.getColumn("guardian_phone").numFmt = "@";
+            sheet.getColumn("father_phone").numFmt = "@";
+            sheet.getColumn("mother_phone").numFmt = "@";
+            sheet.getColumn("emergency_phone").numFmt = "@";
+            sheet.getColumn("date_of_birth").numFmt = "YYYY-MM-DD";
+            sheet.getColumn("starts_on").numFmt = "YYYY-MM-DD";
+            sheet.getColumn("ends_on").numFmt = "YYYY-MM-DD";
+            // Add data validation for status column
             for (let rowNumber = 2; rowNumber <= 1001; rowNumber++) {
-                sheet.getCell(rowNumber, 6).dataValidation = {
+                sheet.getCell(rowNumber, 10).dataValidation = {
                     type: "list",
                     allowBlank: true,
                     formulae: ['"active,inactive,sor,transferred,graduated"']
+                };
+                sheet.getCell(rowNumber, 3).dataValidation = {
+                    type: "list",
+                    allowBlank: true,
+                    formulae: ['"Male,Female"']
                 };
             }
             const instructions = workbook.addWorksheet("Instructions");
             instructions.columns = [{ width: 112 }];
             [
-                ["Bulk Student Import"],
+                ["Bulk Student Import Template"],
                 ["Enter one student per row on the Students worksheet. Keep the header row unchanged."],
-                ["Required: Admission Number, Full Name, Class, and Section."],
-                ["Class and Section must match an active class and section in the school catalog."],
-                ["Phone is optional. Format phone numbers as Text to preserve leading zeroes."],
-                ["Status is optional; blank defaults to active. Allowed values: active, inactive, sor, transferred, graduated."],
-                ["Admission numbers already used by another student cannot be reused."],
-                ["Imports are all-or-nothing: if a row is invalid, none of the rows in that workbook are added."],
-                ["Import limit: 1000 students per workbook."]
+                [""],
+                ["REQUIRED FIELDS:"],
+                ["• Admission Number - unique, cannot be reused once assigned"],
+                ["• Full Name - student's full name"],
+                ["• Class - must match an active class in the school catalog"],
+                ["• Section - must match an active section for that class"],
+                [""],
+                ["OPTIONAL STUDENT FIELDS:"],
+                ["• Date of Birth - format YYYY-MM-DD (e.g., 2019-03-15)"],
+                ["• Gender - Male or Female"],
+                ["• Phone - format as text to preserve leading zeros (e.g., 03001234567)"],
+                ["• Guardian Name - parent/guardian full name"],
+                ["• Guardian Phone - format as text"],
+                ["• Status - active, inactive, sor, transferred, or graduated (defaults to active)"],
+                ["• Enrollment Start/End - format YYYY-MM-DD"],
+                [""],
+                ["OPTIONAL FAMILY FIELDS (stored in student_family_profiles):"],
+                ["• Father Name, Father Phone, Father Occupation, Father Email"],
+                ["• Mother Name, Mother Phone, Mother Occupation, Mother Email"],
+                ["• Emergency Contact Name, Relationship, Phone"],
+                ["• Home Address"],
+                [""],
+                ["NOTES:"],
+                ["• All phone/email fields are stored as text to preserve formatting"],
+                ["• Class and Section must match an active class/section combination in the catalog"],
+                ["• Admission numbers already used cannot be reused (even for deleted students)"],
+                ["• Imports are all-or-nothing: if any row is invalid, none are imported"],
+                ["• Import limit: 1000 students per workbook"],
+                ["• Profile photos (pfp) are NOT included in this template - upload separately in the UI"],
             ].forEach(values => instructions.addRow(values));
             instructions.getRow(1).font = { bold: true, size: 16, color: { argb: "FF6B0B14" } };
             instructions.getColumn(1).alignment = { wrapText: true, vertical: "middle" };

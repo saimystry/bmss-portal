@@ -1,4 +1,4 @@
-USE bmjs_school;
+USE bmss;
 
 ALTER TABLE subjects
     ADD COLUMN grading_mode ENUM('marks', 'grade') NOT NULL DEFAULT 'marks';

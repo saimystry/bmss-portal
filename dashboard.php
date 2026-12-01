@@ -15,7 +15,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'page
         body{background:#f6f5fa;overflow-x:hidden}
         .main-wrapper{margin-left:var(--sidebar-width-expanded);transition:margin-left var(--sidebar-transition);min-height:100vh;display:flex;flex-direction:column}
         body.sidebar-collapsed .main-wrapper{margin-left:var(--sidebar-width-collapsed)}
-        @media(max-width:767px){.main-wrapper,body.sidebar-collapsed .main-wrapper{margin-left:0}}
+        @media(max-width:1023px){.main-wrapper,body.sidebar-collapsed .main-wrapper{margin-left:0}}
         .dashboard-bar{height:10px;border-radius:9999px;background:#49346b}
     </style>
 <link rel="stylesheet" href="assets/css/responsive.css?v=bmss-westridge">

@@ -370,6 +370,9 @@
                     button.setAttribute("aria-label", "Switch to " + caption.textContent);
                     button.addEventListener("click", async () => {
                         const buttons = wrapper.querySelectorAll("button");
+                        // Prevent double-click race condition
+                        if (wrapper.dataset.switching === "true") return;
+                        wrapper.dataset.switching = "true";
                         buttons.forEach(item => item.disabled = true);
                         status.textContent = "";
                         try {
@@ -382,6 +385,8 @@
                             window.location.href = data.user.role === "hr" ? "hr-staff.php" : "campus-workspace.php";
                         } catch (error) {
                             status.textContent = error.message;
+                        } finally {
+                            wrapper.dataset.switching = "false";
                             buttons.forEach(item => item.disabled = false);
                         }
                     });

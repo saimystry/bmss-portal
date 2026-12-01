@@ -25,7 +25,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'page
             flex-direction: column;
         }
         body.sidebar-collapsed .main-wrapper { margin-left: var(--sidebar-width-collapsed); }
-        @media (max-width: 767px) {
+        @media (max-width: 1023px) {
             .main-wrapper, body.sidebar-collapsed .main-wrapper { margin-left: 0; }
         }
         .score-input { width: 100%; max-width: 100px; border: 1px solid #e5e7eb; border-radius: 9px; padding: 9px 10px; text-align: center; font-weight: 600; outline: none; }
