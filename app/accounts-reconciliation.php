@@ -11,9 +11,8 @@ trait AccountsReconciliation
     private function bankReferenceExists(string $reference): bool
     {
         $query = $this->db->prepare('SELECT 1 FROM one_bill_payment_references WHERE reference_key=?
-            UNION ALL SELECT 1 FROM monthly_fee_payments WHERE method="one_bill" AND reference=?
             UNION ALL SELECT 1 FROM admission_fee_payments WHERE method="one_bill" AND payment_reference=? LIMIT 1');
-        $query->execute([$this->bankReferenceKey($reference),$reference,$reference]);
+        $query->execute([$this->bankReferenceKey($reference),$reference]);
         return (bool)$query->fetchColumn();
     }
 
@@ -42,9 +41,8 @@ trait AccountsReconciliation
     private function downloadReceipt(string $type, int $voucher, int $payment): never
     {
         Auth::requireRole('accounts');
-        $query = $this->db->prepare($type === 'monthly'
-            ? 'SELECT evidence_mime,evidence_blob FROM monthly_fee_payments WHERE voucher_id=? AND id=?'
-            : 'SELECT evidence_mime,evidence_blob FROM admission_fee_payments WHERE challan_id=? AND id=?');
+        if ($type !== 'admission') throw new HttpError(404, 'Receipt type was not found.');
+        $query = $this->db->prepare('SELECT evidence_mime,evidence_blob FROM admission_fee_payments WHERE challan_id=? AND id=?');
         $query->execute([$voucher,$payment]);
         $row = $query->fetch();
         $extension = ['application/pdf'=>'pdf','image/jpeg'=>'jpg','image/png'=>'png'][$row['evidence_mime'] ?? ''] ?? null;
@@ -85,16 +83,14 @@ trait AccountsReconciliation
             try {
                 $type = $row['type'];
                 $id = (int)$row['id'];
-                $voucher = $type === 'monthly' ? $this->monthlyVoucher($id, true) : $this->lockStatementChallan($id);
+                $voucher = $this->lockStatementChallan($id);
                 $this->assertStatementVoucher($row, $voucher);
                 $payment = [
                     'amount'=>number_format($row['amount_minor'] / 100, 2, '.', ''),
                     'reference'=>$row['reference'],'method'=>'one_bill','paid_on'=>$row['paid_on'],
                 ];
-                if ($type === 'monthly') $this->recordMonthlyPayment($actor, $voucher, $payment);
-                else $this->verifyAdmissionPayment($actor, $voucher, $payment);
-                $this->writeAudit($actor, $type === 'monthly' ? 'monthly_voucher_payment' : 'admission_fee_payment',
-                    $type === 'monthly' ? 'monthly_fee_voucher' : 'admission_fee_challan', (string)$id, ['source'=>'1Bill statement']);
+                $this->verifyAdmissionPayment($actor, $voucher, $payment);
+                $this->writeAudit($actor, 'admission_fee_payment', 'admission_fee_challan', (string)$id, ['source'=>'1Bill statement']);
                 $this->db->commit();
                 $recorded[] = $line;
             } catch (Throwable $error) {
@@ -123,7 +119,6 @@ trait AccountsReconciliation
         if ($row['type'] === 'admission' && $voucher['state'] !== 'issued') throw new HttpError(409, 'The admission challan is unavailable for payment.');
         $balance = (int)$voucher['total_minor'] - (int)$voucher['paid_minor'];
         if ($balance <= 0) throw new HttpError(409, 'This voucher has no outstanding balance.');
-        if ($row['type'] === 'monthly' && $row['paid_on'] > $voucher['due_on'] && !(int)$voucher['fine_minor']) $balance += self::MONTHLY_LATE_FINE;
         if ($row['amount_minor'] > $balance) throw new HttpError(422, 'The statement amount exceeds the balance.');
     }
 
@@ -191,8 +186,7 @@ trait AccountsReconciliation
                 $row['type'] = $match['type'];
                 $row['id'] = $match['id'];
                 $this->assertStatementVoucher($row, $match);
-                $row['voucher_number'] = $row['type'] === 'monthly' ? $this->monthlyNumber((int)$row['id'])
-                    : 'BMSS-A-' . str_pad((string)$row['id'],6,'0',STR_PAD_LEFT);
+                $row['voucher_number'] = 'BMSS-A-' . str_pad((string)$row['id'],6,'0',STR_PAD_LEFT);
                 $row['student_name'] = $match['student_name'];
                 $row['status'] = 'matched';
                 $row['message'] = 'Ready for verification.';
@@ -204,18 +198,16 @@ trait AccountsReconciliation
 
     private function matchStatementVoucher(array $row): array
     {
-        $monthly = 'SELECT "monthly" AS type,id,student_name,bill_number,due_on,total_minor,paid_minor,fine_minor,NULL AS state FROM monthly_fee_vouchers';
         $admission = 'SELECT "admission" AS type,f.id,COALESCE(s.full_name,a.full_name) AS student_name,f.bill_number,f.due_on,f.total_minor,f.paid_minor,0 AS fine_minor,f.state
             FROM admission_fee_challans f LEFT JOIN student_enrollments e ON e.id=f.enrollment_id
             LEFT JOIN students s ON s.id=e.student_id LEFT JOIN admission_applications a ON a.id=f.application_id';
         if ($row['voucher_number'] !== null) {
-            if (!preg_match('/^BMSS-([MA])-0*([1-9]\d{0,17})$/iD', $row['voucher_number'], $match)) throw new HttpError(422, 'Use the BMSS challan or voucher number printed on the slip.');
-            $query = $this->db->prepare(strtoupper($match[1]) === 'M' ? "$monthly WHERE id=?" : "$admission WHERE f.id=?");
+            if (!preg_match('/^BMSS-A-0*([1-9]\d{0,17})$/iD', $row['voucher_number'], $match)) throw new HttpError(422, 'Use the BMSS admission challan number printed on the slip.');
+            $query = $this->db->prepare("$admission WHERE f.id=?");
             $query->execute([$match[2]]);
         } elseif ($row['bill_number'] !== null) {
-            $query = $this->db->prepare("$monthly WHERE bill_number=? AND total_minor>paid_minor
-                UNION ALL $admission WHERE f.bill_number=? AND f.state='issued' AND f.total_minor>f.paid_minor LIMIT 2");
-            $query->execute([$row['bill_number'],$row['bill_number']]);
+            $query = $this->db->prepare("$admission WHERE f.bill_number=? AND f.state='issued' AND f.total_minor>f.paid_minor");
+            $query->execute([$row['bill_number']]);
         } else throw new HttpError(422, 'Enter a voucher number or a 1Bill invoice number.');
         $matches = $query->fetchAll();
         if (count($matches) !== 1) throw new HttpError(422, $matches ? 'This invoice matches multiple vouchers. Supply the exact voucher number.' : 'No voucher matches this payment.');

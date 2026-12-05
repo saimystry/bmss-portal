@@ -450,32 +450,6 @@ CREATE TABLE IF NOT EXISTS `login_attempt_limits` (
   KEY `idx_login_limit_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS `rate_limits` (
-  `bucket_hash` binary(32) NOT NULL,
-  `request_count` smallint(5) unsigned NOT NULL DEFAULT 0,
-  `window_started_at` datetime NOT NULL,
-  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  PRIMARY KEY (`bucket_hash`),
-  KEY `idx_rate_limit_updated` (`updated_at`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `monthly_fee_payments` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `voucher_id` bigint(20) unsigned NOT NULL,
-  `amount_minor` int(10) unsigned NOT NULL,
-  `method` enum('one_bill','bank_receipt','bank_transfer') NOT NULL,
-  `reference` varchar(100) NOT NULL,
-  `paid_on` date NOT NULL,
-  `verified_by` bigint(20) unsigned NOT NULL,
-  `verified_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `evidence_mime` varchar(30) DEFAULT NULL,
-  `evidence_blob` mediumblob DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_fee_payment_ref` (`voucher_id`,`reference`),
-  KEY `verified_by` (`verified_by`),
-  CONSTRAINT `monthly_fee_payments_ibfk_1` FOREIGN KEY (`voucher_id`) REFERENCES `monthly_fee_vouchers` (`id`),
-  CONSTRAINT `monthly_fee_payments_ibfk_2` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 --
 -- Table structure for table `monthly_fee_rates`
 --
@@ -497,48 +471,6 @@ CREATE TABLE IF NOT EXISTS `monthly_fee_rates` (
   CONSTRAINT `monthly_fee_rates_ibfk_2` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE IF NOT EXISTS `monthly_fee_settings` (
-  `id` tinyint(3) unsigned NOT NULL,
-  `due_day` tinyint(3) unsigned NOT NULL DEFAULT 9,
-  `annual_charge_month` tinyint(3) unsigned DEFAULT NULL,
-  `auto_generate` tinyint(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`),
-  CONSTRAINT `CONSTRAINT_1` CHECK (`due_day` between 1 and 28),
-  CONSTRAINT `CONSTRAINT_2` CHECK (`annual_charge_month` between 1 and 12)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
-CREATE TABLE IF NOT EXISTS `monthly_fee_vouchers` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `student_id` bigint(20) unsigned NOT NULL,
-  `academic_year_id` bigint(20) unsigned NOT NULL,
-  `period` date NOT NULL,
-  `issued_on` date NOT NULL,
-  `due_on` date NOT NULL,
-  `student_name` varchar(180) NOT NULL,
-  `father_name` varchar(180) DEFAULT NULL,
-  `admission_number` varchar(80) NOT NULL,
-  `class_name` varchar(120) NOT NULL,
-  `section_name` varchar(120) NOT NULL,
-  `consumer_number` varchar(80) DEFAULT NULL,
-  `bill_number` varchar(100) DEFAULT NULL,
-  `tuition_minor` int(10) unsigned NOT NULL,
-  `annual_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `ict_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `lms_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `arrears_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `adjustment_minor` int(11) NOT NULL DEFAULT 0,
-  `fine_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `total_minor` int(10) unsigned NOT NULL,
-  `paid_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `late_fine_minor` int(10) unsigned NOT NULL DEFAULT 50000,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_voucher_student_period` (`student_id`,`period`),
-  KEY `idx_monthly_voucher_period` (`period`,`id`),
-  KEY `academic_year_id` (`academic_year_id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_2` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
-  CONSTRAINT `ck_monthly_voucher_balance` CHECK (`paid_minor` <= `total_minor`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 --
 -- Table structure for table `numeric_grade_bands`
 --
@@ -554,14 +486,6 @@ CREATE TABLE IF NOT EXISTS `numeric_grade_bands` (
   UNIQUE KEY `uq_numeric_grade_label` (`grade_label`),
   UNIQUE KEY `uq_numeric_grade_minimum` (`minimum_percentage`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-INSERT IGNORE INTO `numeric_grade_bands` (`grade_label`, `minimum_percentage`, `is_passing`) VALUES
-    ('F', 0.00, 0),
-    ('D', 50.00, 1),
-    ('C', 60.00, 1),
-    ('B', 70.00, 1),
-    ('A', 80.00, 1),
-    ('A*', 90.00, 1);
 --
 -- Table structure for table `one_bill_payment_references`
 --

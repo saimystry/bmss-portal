@@ -600,34 +600,6 @@ CREATE TABLE `login_attempt_limits` (
   KEY `idx_login_limit_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `monthly_fee_payments` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `voucher_id` bigint(20) unsigned NOT NULL,
-  `amount_minor` int(10) unsigned NOT NULL,
-  `method` enum('one_bill','bank_receipt','bank_transfer') NOT NULL,
-  `reference` varchar(100) NOT NULL,
-  `paid_on` date NOT NULL,
-  `verified_by` bigint(20) unsigned NOT NULL,
-  `verified_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `evidence_mime` varchar(30) DEFAULT NULL,
-  `evidence_blob` mediumblob DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_fee_payment_ref` (`voucher_id`,`reference`),
-  KEY `verified_by` (`verified_by`),
-  CONSTRAINT `monthly_fee_payments_ibfk_1` FOREIGN KEY (`voucher_id`) REFERENCES `monthly_fee_vouchers` (`id`),
-  CONSTRAINT `monthly_fee_payments_ibfk_2` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `monthly_fee_payments`
---
-
-LOCK TABLES `monthly_fee_payments` WRITE;
-/*!40000 ALTER TABLE `monthly_fee_payments` DISABLE KEYS */;
-/*!40000 ALTER TABLE `monthly_fee_payments` ENABLE KEYS */;
-UNLOCK TABLES;
-
 --
 -- Table structure for table `monthly_fee_rates`
 --
@@ -650,58 +622,6 @@ CREATE TABLE `monthly_fee_rates` (
   CONSTRAINT `monthly_fee_rates_ibfk_2` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE `monthly_fee_settings` (
-  `id` tinyint(3) unsigned NOT NULL,
-  `due_day` tinyint(3) unsigned NOT NULL DEFAULT 9,
-  `annual_charge_month` tinyint(3) unsigned DEFAULT NULL,
-  `auto_generate` tinyint(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`),
-  CONSTRAINT `CONSTRAINT_1` CHECK (`due_day` between 1 and 28),
-  CONSTRAINT `CONSTRAINT_2` CHECK (`annual_charge_month` between 1 and 12)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
-CREATE TABLE `monthly_fee_vouchers` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `student_id` bigint(20) unsigned NOT NULL,
-  `academic_year_id` bigint(20) unsigned NOT NULL,
-  `period` date NOT NULL,
-  `issued_on` date NOT NULL,
-  `due_on` date NOT NULL,
-  `student_name` varchar(180) NOT NULL,
-  `father_name` varchar(180) DEFAULT NULL,
-  `admission_number` varchar(80) NOT NULL,
-  `class_name` varchar(120) NOT NULL,
-  `section_name` varchar(120) NOT NULL,
-  `consumer_number` varchar(80) DEFAULT NULL,
-  `bill_number` varchar(100) DEFAULT NULL,
-  `tuition_minor` int(10) unsigned NOT NULL,
-  `annual_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `ict_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `lms_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `arrears_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `adjustment_minor` int(11) NOT NULL DEFAULT 0,
-  `fine_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `total_minor` int(10) unsigned NOT NULL,
-  `paid_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `late_fine_minor` int(10) unsigned NOT NULL DEFAULT 50000,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_voucher_student_period` (`student_id`,`period`),
-  KEY `idx_monthly_voucher_period` (`period`,`id`),
-  KEY `academic_year_id` (`academic_year_id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_2` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
-  CONSTRAINT `ck_monthly_voucher_balance` CHECK (`paid_minor` <= `total_minor`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `monthly_fee_vouchers`
---
-
-LOCK TABLES `monthly_fee_vouchers` WRITE;
-/*!40000 ALTER TABLE `monthly_fee_vouchers` DISABLE KEYS */;
-/*!40000 ALTER TABLE `monthly_fee_vouchers` ENABLE KEYS */;
-UNLOCK TABLES;
 
 --
 -- Table structure for table `numeric_grade_bands`
@@ -1508,16 +1428,16 @@ CREATE TABLE `students` (
 LOCK TABLES `students` WRITE;
 /*!40000 ALTER TABLE `students` DISABLE KEYS */;
 INSERT INTO `students` VALUES
-(12,'DEMO-2026-001','Demo Ayaan Malik',NULL,'2019-03-14','Male','Hira Malik','0000-2000001','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(13,'DEMO-2026-002','Demo Maryam Siddiqui',NULL,'2019-05-21','Female','Amna Siddiqui','0000-2000002','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(14,'DEMO-2026-003','Demo Hamza Qureshi',NULL,'2019-07-08','Male','Sara Qureshi','0000-2000003','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(15,'DEMO-2026-004','Demo Inaya Ahmed',NULL,'2019-11-19','Female','Nida Ahmed','0000-2000004','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(16,'DEMO-2026-005','Demo Zain Raza',NULL,'2019-02-05','Male','Mariam Raza','0000-2000005','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(17,'DEMO-2026-006','Demo Hania Khan',NULL,'2019-09-27','Female','Ayesha Khan','0000-2000006','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(18,'DEMO-2026-007','Demo Kabir Hasan',NULL,'2018-04-16','Male','Rabia Hasan','0000-2000007','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(19,'DEMO-2026-008','Demo Alina Mir',NULL,'2018-06-12','Female','Sana Mir','0000-2000008','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(20,'DEMO-2026-009','Demo Rayyan Iqbal',NULL,'2018-08-23','Male','Noor Iqbal','0000-2000009','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(21,'DEMO-2026-010','Demo Zara Ali',NULL,'2018-10-03','Female','Iqra Ali','0000-2000010','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21');
+(12,'BES-26-0001','Demo Ayaan Malik','03000000001','2019-03-14','Male','Hira Malik','03200000001','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(13,'BES-26-0002','Demo Maryam Siddiqui','03000000002','2019-05-21','Female','Amna Siddiqui','03200000002','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(14,'BES-26-0003','Demo Hamza Qureshi','03000000003','2019-07-08','Male','Sara Qureshi','03200000003','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(15,'BES-26-0004','Demo Inaya Ahmed','03000000004','2019-11-19','Female','Nida Ahmed','03200000004','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(16,'BES-26-0005','Demo Zain Raza','03000000005','2019-02-05','Male','Mariam Raza','03200000005','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(17,'BES-26-0006','Demo Hania Khan','03000000006','2019-09-27','Female','Ayesha Khan','03200000006','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(18,'BES-26-0007','Demo Kabir Hasan','03000000007','2018-04-16','Male','Rabia Hasan','03200000007','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(19,'BES-26-0008','Demo Alina Mir','03000000008','2018-06-12','Female','Sana Mir','03200000008','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(20,'BES-26-0009','Demo Rayyan Iqbal','03000000009','2018-08-23','Male','Noor Iqbal','03200000009','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(21,'BES-26-0010','Demo Zara Ali','03000000010','2018-10-03','Female','Iqra Ali','03200000010','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21');
 /*!40000 ALTER TABLE `students` ENABLE KEYS */;
 UNLOCK TABLES;
 

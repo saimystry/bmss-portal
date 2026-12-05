@@ -7,6 +7,7 @@ $assignmentViews = [
     'team-lead' => 'Team Lead',
     'coverage' => 'Coverage gaps',
     'all-teachers' => 'All teachers',
+    'workload-history' => 'Workload & history',
 ];
 $requestedView = $_GET['view'] ?? '';
 $assignmentView = is_string($requestedView) && isset($assignmentViews[$requestedView])
@@ -45,10 +46,19 @@ $assignmentView = is_string($requestedView) && isset($assignmentViews[$requested
                 <div class="p-5">
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Class<select id="class-select" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select></label><fieldset><legend class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Sections</legend><div id="section-select" class="mt-1 max-h-40 overflow-auto rounded-xl border border-gray-200 p-2"></div></fieldset><fieldset><legend class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Subjects</legend><div id="subject-select" class="mt-1 max-h-40 overflow-auto rounded-xl border border-gray-200 p-2"></div></fieldset><div><label for="teacher-search" class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Teacher</label><input id="teacher-search" type="search" autocomplete="off" placeholder="Search name or username" aria-label="Search subject teachers" aria-controls="teacher-select" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm"><label for="teacher-select" class="sr-only">Select subject teacher</label><select id="teacher-select" aria-describedby="teacher-search-status" class="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select><p id="teacher-search-status" role="status" aria-live="polite" class="mt-1 text-xs text-bmjs-muted"></p></div></div>
                     <div id="action-error" class="mt-4 hidden rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert"></div>
+                    <div class="mt-4 flex flex-wrap items-center gap-2">
+                        <button id="assignment-template" type="button" class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold">Download CSV template</button>
+                        <button id="assignment-export" type="button" class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold">Export assignments</button>
+                        <label class="cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold">Import CSV
+                            <input id="assignment-import-file" type="file" accept=".csv,text/csv" class="sr-only">
+                        </label>
+                        <span id="assignment-import-status" class="text-xs text-bmjs-muted" role="status"></span>
+                    </div>
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                         <p id="assignment-selection-status" class="text-sm text-bmjs-muted" role="status"></p>
                         <button id="add-assignment" type="button" class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white hover:bg-bmjs-accent"><i class="fa-solid fa-plus mr-2" aria-hidden="true"></i>Assign selected offerings</button>
                     </div>
+                    <p id="assignment-workload-preview" class="mt-2 text-sm text-bmjs-muted" role="status"></p>
                 </div>
             </section>
             <section id="assignment-assign-hrt" role="tabpanel" <?= $assignmentView === 'assign-hrt' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-assign-hrt" class="mb-6 rounded-2xl border border-bmjs-border bg-white shadow-premium">
@@ -62,29 +72,48 @@ $assignmentView = is_string($requestedView) && isset($assignmentViews[$requested
                 </div>
                 <div id="hrt-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"></div>
                 <div class="mt-5 border-t border-gray-100 pt-4"><h3 class="text-sm font-bold">HRT class assignments</h3><div id="hrt-assignment-filters"></div><div id="hrt-list" class="mt-2 grid gap-2 sm:grid-cols-2"></div></div>
+                <div class="mt-5 border-t border-gray-100 pt-4">
+                    <h3 class="text-sm font-bold">Temporary HRT coverage</h3>
+                    <p class="mt-1 text-xs text-bmjs-muted">Temporary cover adds dated HRT access without removing the regular assignment. Overlapping cover dates for one section are blocked.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Class<select id="temp-cover-class" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select></label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Section<select id="temp-cover-section" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select></label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Covering teacher<select id="temp-cover-teacher" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select></label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Starts on<input id="temp-cover-start" type="date" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Ends on<input id="temp-cover-end" type="date" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Reason<input id="temp-cover-reason" maxlength="500" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text" placeholder="Leave, training, or other cover reason"></label>
+                    </div>
+                    <div id="temp-cover-error" class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"></div>
+                    <button id="add-temp-cover" type="button" class="mt-3 rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white hover:bg-bmjs-accent">Add temporary cover</button>
+                    <div id="temp-cover-list" class="mt-3 grid gap-2 sm:grid-cols-2"></div>
+                </div>
                 </div>
             </section>
             <section id="assignment-team-lead" role="tabpanel" <?= $assignmentView === 'team-lead' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-team-lead" class="mb-6 rounded-2xl border border-bmjs-border bg-white shadow-premium">
                 <header class="border-b border-gray-100 px-5 py-4">
                     <h2 id="team-lead-heading" class="font-heading text-xl font-bold">Team Lead</h2>
-                    <p class="mt-1 text-sm text-bmjs-muted">Choose a lead and the teachers whose submitted results they would review.</p>
+                    <p class="mt-1 text-sm text-bmjs-muted">Assign one lead per class and subject. Submitted results go to that lead first, then to Admin for final approval. A lead’s own results go directly to Admin.</p>
                 </header>
                 <div class="p-5">
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <label class="text-sm font-semibold">Lead teacher
-                            <select id="team-lead-select" disabled class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal">
-                                <option value="">Loading teachers…</option>
-                            </select>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto] lg:items-end">
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Class
+                            <select id="team-lead-class" disabled class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"><option value="">Loading classes…</option></select>
                         </label>
-                        <fieldset>
-                            <legend class="text-sm font-semibold">Teachers to oversee</legend>
-                            <div id="team-lead-members" class="mt-1 overflow-auto rounded-xl border border-gray-200 p-2 text-sm text-bmjs-muted" style="max-height: 12rem">Choose a lead teacher first.</div>
-                        </fieldset>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Subject
+                            <select id="team-lead-subject" disabled class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"><option value="">Choose a class first</option></select>
+                        </label>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Lead teacher
+                            <select id="team-lead-select" disabled class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"><option value="">Loading teachers…</option></select>
+                        </label>
+                        <button id="save-team-lead" type="button" disabled class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white hover:bg-bmjs-accent">Save lead</button>
                     </div>
-                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-                        <p id="team-lead-status" class="text-sm text-bmjs-muted" role="status">Preview only. Saving is unavailable.</p>
-                        <button type="button" disabled class="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-bold text-bmjs-muted">Assign team lead</button>
+                    <div id="team-lead-error" class="mt-3 hidden rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert"></div>
+                    <p id="team-lead-status" class="mt-2 text-sm text-bmjs-muted" role="status"></p>
+                    <div class="mt-5 border-t border-gray-100 pt-4">
+                        <h3 class="text-sm font-bold">Subject lead coverage gaps <span id="team-lead-gap-count" class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">0</span></h3>
+                        <div id="team-lead-gaps" class="mt-2 flex flex-wrap gap-2"></div>
                     </div>
+                    <div class="mt-5 border-t border-gray-100 pt-4"><h3 class="text-sm font-bold">Subject lead assignments</h3><div id="team-lead-assignment-list" class="mt-2 grid gap-2 sm:grid-cols-2"></div></div>
                 </div>
             </section>
             <section id="assignment-coverage" role="tabpanel" <?= $assignmentView === 'coverage' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-coverage" class="mb-6 rounded-2xl border border-amber-200 bg-amber-50">
@@ -98,11 +127,37 @@ $assignmentView = is_string($requestedView) && isset($assignmentViews[$requested
                     <article class="rounded-xl border border-amber-200 bg-white p-4"><p class="text-xs font-bold uppercase tracking-wide text-amber-800">Uncovered offerings</p><p id="gap-count" class="mt-2 font-heading text-3xl font-bold text-amber-900">-</p></article>
                 </div>
                 <div id="coverage-filters" class="px-5 pt-4"></div><div id="coverage-gaps" class="flex flex-wrap gap-2 p-5"></div>
+                <div class="border-t border-amber-200 px-5 py-4">
+                    <h3 class="text-sm font-bold text-amber-950">HRT coverage gaps <span id="hrt-gap-count" class="ml-1 rounded-full bg-white px-2 py-0.5 text-xs">0</span></h3>
+                    <div id="hrt-coverage-gaps" class="mt-2 flex flex-wrap gap-2"></div>
+                </div>
             </section>
             <section id="assignment-all-teachers" role="tabpanel" <?= $assignmentView === 'all-teachers' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-all-teachers">
                 <header class="mb-4 flex flex-col gap-3 rounded-xl border border-bmjs-border bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><h2 id="all-teachers-heading" class="font-heading text-xl font-bold">All teachers</h2><label><span class="sr-only">Filter teachers</span><input id="teacher-filter" type="search" autocomplete="off" placeholder="Search all teachers" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm sm:w-64"></label></header>
                 <div id="teacher-list-filters"></div><div id="teacher-cards" class="grid gap-4 lg:grid-cols-2"></div>
-                <p class="mt-5 text-xs text-bmjs-muted">Teaching and HRT assignments are managed in the school database.</p>
+                <p class="mt-5 text-xs text-bmjs-muted">Account access and transfers are managed from the Users page.</p>
+            </section>
+            <section id="assignment-workload-history" role="tabpanel" <?= $assignmentView === 'workload-history' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-workload-history" class="mb-6 grid gap-6">
+                <section class="rounded-2xl border border-bmjs-border bg-white shadow-premium">
+                    <header class="flex flex-wrap items-end justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                        <div><h2 class="font-heading text-xl font-bold">Teacher workload summary</h2><p class="mt-1 text-sm text-bmjs-muted">Counts are shown as assignments, classes, sections, HRT duties, and subject-lead duties; no arbitrary workload cap is assumed.</p></div>
+                        <label class="text-xs font-bold uppercase tracking-wide text-bmjs-muted">Academic year<select id="workload-year" class="mt-1 block rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal text-bmjs-text"></select></label>
+                    </header>
+                    <div id="workload-error" class="hidden p-4 text-sm text-red-800" role="alert"></div>
+                    <div id="workload-conflicts" class="hidden border-b border-amber-100 bg-amber-50 p-4 text-sm text-amber-900"></div>
+                    <div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left text-sm"><thead class="bg-gray-50 text-xs uppercase tracking-wide text-bmjs-muted"><tr><th class="px-5 py-3">Teacher</th><th class="px-5 py-3">Subject offerings</th><th class="px-5 py-3">Classes</th><th class="px-5 py-3">Sections</th><th class="px-5 py-3">HRT duties</th><th class="px-5 py-3">Lead duties</th></tr></thead><tbody id="workload-rows" class="divide-y divide-gray-100"></tbody></table></div>
+                    <div class="border-t border-gray-100 p-5"><h3 class="text-sm font-bold">Team Lead turnaround</h3><p class="mt-1 text-xs text-bmjs-muted">Completed review duration is measured from the latest teacher submission to the lead’s approval or return.</p><div id="team-turnaround" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"></div></div>
+                </section>
+                <section class="rounded-2xl border border-bmjs-border bg-white shadow-premium">
+                    <header class="border-b border-gray-100 px-5 py-4"><h2 class="font-heading text-xl font-bold">Assignment change history</h2><p class="mt-1 text-sm text-bmjs-muted">Changes, transfers, removals, and unfinished-result handovers are recorded in the audit log.</p></header>
+                    <div class="p-5"><label class="sr-only" for="assignment-history-search">Search assignment history</label><input id="assignment-history-search" type="search" placeholder="Search actor, action, or event details" class="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm"><div id="assignment-history-list" class="mt-3 grid gap-2"></div><button id="assignment-history-more" type="button" class="mt-3 hidden rounded-lg border border-gray-200 px-3 py-2 text-xs font-semibold">Load more</button></div>
+                </section>
+                <section class="rounded-2xl border border-blue-200 bg-blue-50 p-5">
+                    <h2 class="font-heading text-xl font-bold text-blue-950">Copy assignments into the active academic year</h2>
+                    <p class="mt-1 text-sm text-blue-900">Copies matching subject, HRT, and subject-lead assignments only into empty slots. Existing target assignments are never overwritten.</p>
+                    <div class="mt-3 flex flex-wrap items-end gap-3"><label class="text-xs font-bold uppercase tracking-wide text-blue-950">Source academic year<select id="rollover-source-year" class="mt-1 block min-w-56 rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm font-normal"></select></label><button id="preview-rollover" type="button" class="rounded-xl border border-blue-300 bg-white px-4 py-2.5 text-sm font-bold text-blue-950">Preview</button><button id="apply-rollover" type="button" disabled class="rounded-xl bg-blue-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Copy empty assignments</button></div>
+                    <p id="rollover-status" class="mt-3 text-sm text-blue-950" role="status"></p>
+                </section>
             </section>
         </main>
     </div>

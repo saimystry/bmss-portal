@@ -2,13 +2,15 @@
     const $ = id => document.getElementById(id);
     const state = { catalog: null, assignments: [], assessments: new Map(), results: [], tracker: [], audit: [], selected: null };
     const statuses = {
-        submitted: ["submitted_for_review", "Submitted · Awaiting review"],
+        awaiting_team_review: ["awaiting_team_review", "Submitted · Awaiting team lead"],
+        submitted_for_review: ["submitted_for_review", "Submitted · Awaiting Admin"],
         returned: ["returned", "Returned to teacher"],
         approved: ["approved", "Approved"],
         overdue: ["overdue", "Overdue"],
         not_submitted: ["not_submitted", "Not submitted"]
     };
     const statusStyle = {
+        awaiting_team_review: "bg-violet-50 text-violet-800",
         submitted_for_review: "bg-amber-50 text-amber-800",
         approved: "bg-emerald-50 text-emerald-800",
         returned: "bg-orange-50 text-orange-800",
@@ -60,7 +62,10 @@
     const resultStatus = item => {
         const result = resultFor(item);
         if (result) {
-            if (result.status === "submitted") return "submitted_for_review";
+            if (result.status === "submitted") {
+                return result.team_approved_at || result.team_review_bypassed_at || Number(result.teacher_is_subject_lead)
+                    ? "submitted_for_review" : "awaiting_team_review";
+            }
             return result.status;
         }
         if (item.deadline && new Date(item.deadline).getTime() < Date.now()) return "overdue";
@@ -91,7 +96,7 @@
     const trackerRows = () => {
         const query = $("tracker-search").value.trim().toLocaleLowerCase();
         const filter = $("status-filter").value;
-        const order = { overdue: 0, submitted_for_review: 1, returned: 2, not_submitted: 3, approved: 4 };
+        const order = { overdue: 0, awaiting_team_review: 1, submitted_for_review: 2, returned: 3, not_submitted: 4, approved: 5 };
         return state.tracker.filter(item => {
             const status = resultStatus(item);
             const teacher = state.assignments.find(assignment =>
@@ -371,6 +376,8 @@
                 const id = String(row.id);
                 if (!grouped.has(id)) grouped.set(id, {
                     id: Number(row.id), current_revision: Number(row.current_revision), review_event: Number(row.review_event || 0), status: row.status, updated_at: row.updated_at, submitted_at: row.submitted_at,
+                    team_approved_at: row.team_approved_at, team_review_bypassed_at: row.team_review_bypassed_at,
+                    teacher_is_subject_lead: Number(row.teacher_is_subject_lead || 0),
                     approved_at: row.approved_at, approved_by: row.approved_by, teacher_id: row.teacher_id,
                     teacher_name: row.teacher_name, offering_id: row.offering_id,
                     class_id: String(row.class_id), section_id: String(row.section_id),

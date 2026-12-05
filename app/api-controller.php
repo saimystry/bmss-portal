@@ -8,7 +8,6 @@ require_once __DIR__ . '/personnel-controller.php';
 require_once __DIR__ . '/admissions-dashboard.php';
 require_once __DIR__ . '/admission-fees.php';
 require_once __DIR__ . '/admission-applications.php';
-require_once __DIR__ . '/monthly-vouchers.php';
 require_once __DIR__ . '/payroll.php';
 require_once __DIR__ . '/accounts-reconciliation.php';
 require_once __DIR__ . '/accounts-automation.php';
@@ -24,7 +23,6 @@ final class ApiController
     use AdmissionsDashboard;
     use AdmissionFees;
     use AdmissionApplications;
-    use MonthlyVouchers;
     use Payroll;
     use AccountsReconciliation;
     use AccountsAutomation;
@@ -71,10 +69,10 @@ final class ApiController
             'staff-profiles' => $this->staffProfiles($method, $parts),
             'fee-challans' => $this->admissionFeeChallans($method, $parts),
             'applications' => $this->admissionApplications($method, $parts),
-            'monthly-vouchers' => $this->monthlyVouchers($method, $parts),
             'payroll' => $this->payroll($method, $parts),
             'accounts-reconciliation' => $this->accountsReconciliation($method, $parts),
             'accounts-dashboard' => $this->accountsDashboard($method),
+            'fee-charge-periods' => $this->feeChargePeriods($method),
             'admin' => $this->admin($method, $parts),
             'teachers' => $this->teachers($method, $parts),
             'exams' => $this->exams($method, $parts),
@@ -365,13 +363,29 @@ final class ApiController
             $query->execute([$user['id'], $year['id'] ?? 0]);
         }
         $assignments = $query->fetchAll();
-        $homeroom = $this->db->prepare(
-            'SELECT ha.teacher_id, ha.section_id, sec.class_id FROM homeroom_assignments ha
-             JOIN sections sec ON sec.id = ha.section_id WHERE ha.academic_year_id = ?'
+        $homeroomSql =
+            'SELECT ha.teacher_id, ha.section_id, sec.class_id, 0 AS is_temporary,
+                    ha.starts_on, ha.ends_on
+             FROM homeroom_assignments ha JOIN sections sec ON sec.id = ha.section_id
+             WHERE ha.academic_year_id = ?'
             . ($user['role'] === 'teacher' ? ' AND ha.teacher_id = ?' : '')
-            . ($historicalYear ? '' : ' AND ha.is_active = 1')
-        );
-        $homeroom->execute($user['role'] === 'teacher' ? [$yearId, $user['id']] : [$yearId]);
+            . ($historicalYear ? '' : ' AND ha.is_active = 1');
+        $homeroomParams = $user['role'] === 'teacher' ? [$yearId, $user['id']] : [$yearId];
+        if (!$historicalYear) {
+            $homeroomSql .=
+                ' UNION ALL
+                 SELECT coverage.covering_teacher_id AS teacher_id, coverage.section_id, sec.class_id,
+                        1 AS is_temporary, coverage.starts_on, coverage.ends_on
+                 FROM temporary_homeroom_coverages coverage
+                 JOIN sections sec ON sec.id = coverage.section_id
+                 WHERE coverage.academic_year_id = ? AND coverage.cancelled_at IS NULL
+                   AND coverage.starts_on <= CURDATE() AND coverage.ends_on >= CURDATE()'
+                . ($user['role'] === 'teacher' ? ' AND coverage.covering_teacher_id = ?' : '');
+            $homeroomParams[] = $yearId;
+            if ($user['role'] === 'teacher') $homeroomParams[] = $user['id'];
+        }
+        $homeroom = $this->db->prepare($homeroomSql);
+        $homeroom->execute($homeroomParams);
         Http::json([
             'user' => $user,
             'academic_year' => $year,
@@ -442,9 +456,10 @@ final class ApiController
             }
             $photoStatus = $user['role'] === 'teacher' ? ''
                 : ', EXISTS(SELECT 1 FROM student_photos WHERE student_id = st.id) AS has_photo';
+            $parentStatuses = $user['role'] === 'teacher' ? '' : ', st.father_status, st.mother_status';
             $query = $this->db->prepare(
                 "SELECT st.id, st.admission_number, st.full_name, st.phone, st.date_of_birth, st.gender,
-                        st.guardian_name, st.guardian_phone, e.status, e.section_id, e.starts_on, e.ends_on, s.class_id,
+                        st.guardian_name, st.guardian_phone $parentStatuses, e.status, e.section_id, e.starts_on, e.ends_on, s.class_id,
                         c.name AS class_name, sec.name AS section_name $photoStatus
                  FROM student_enrollments e
                  JOIN students st ON st.id = e.student_id
@@ -474,17 +489,24 @@ final class ApiController
             [$body, $photo, $removePhoto] = $this->studentProfileSubmission();
             $this->validateStudent($body);
             $year = $this->activeYear(true);
-            $phone = $this->nullableString($body['phone'] ?? null, 40);
+            $phone = $this->profilePhone($body['phone'] ?? null);
+            $fatherStatus = $this->validateParentStatus($body['father_status'] ?? 'alive');
+            $motherStatus = $this->validateParentStatus($body['mother_status'] ?? 'alive');
+            $this->validateStudentFamilySubmission($body, $fatherStatus, $motherStatus);
+            $family = is_array($body['family'] ?? null) ? $body['family'] : [];
+            $gender = $this->nullableString($body['gender'] ?? null, 30);
             $this->db->beginTransaction();
             try {
-                $studentQuery = $this->db->prepare('INSERT INTO students (admission_number, full_name, phone, date_of_birth, gender, guardian_name, guardian_phone) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $studentQuery = $this->db->prepare('INSERT INTO students (admission_number, full_name, phone, date_of_birth, gender, father_status, mother_status, guardian_name, guardian_phone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
                 $studentQuery->execute([
                     trim($body['admission_number']), trim($body['full_name']),
                     $phone,
                     $this->nullableDate($body['date_of_birth'] ?? null),
-                    $this->nullableString($body['gender'] ?? null, 30),
-                    $this->nullableString($body['guardian_name'] ?? null, 180),
-                    $this->nullableString($body['guardian_phone'] ?? null, 40),
+                    $gender,
+                    $fatherStatus,
+                    $motherStatus,
+                    $this->nullableString($family['guardian_name'] ?? $body['guardian_name'] ?? null, 180),
+                    $this->profilePhone($family['guardian_phone'] ?? $body['guardian_phone'] ?? null),
                 ]);
                 $id = (int)$this->db->lastInsertId();
                 $this->saveStudentFamily($id, $body);
@@ -531,7 +553,8 @@ final class ApiController
             $this->db->beginTransaction();
             try {
                 $existingQuery = $this->db->prepare(
-                    'SELECT st.admission_number, st.full_name, st.phone, st.date_of_birth, st.gender, st.guardian_name, st.guardian_phone,
+                    'SELECT st.admission_number, st.full_name, st.phone, st.date_of_birth, st.gender, st.father_status, st.mother_status,
+                            st.guardian_name, st.guardian_phone,
                             e.id AS enrollment_id, e.section_id, e.status, e.starts_on, e.ends_on
                      FROM students st JOIN student_enrollments e ON e.student_id = st.id
                      WHERE st.id = ? AND e.academic_year_id = ? FOR UPDATE'
@@ -539,6 +562,10 @@ final class ApiController
                 $existingQuery->execute([$id, $year['id']]);
                 $existing = $existingQuery->fetch();
                 if (!$existing) throw new HttpError(422, 'The student has no enrollment for the active academic year.');
+                $fatherStatus = $this->validateParentStatus($body['father_status'] ?? $existing['father_status']);
+                $motherStatus = $this->validateParentStatus($body['mother_status'] ?? $existing['mother_status']);
+                $this->validateStudentFamilySubmission($body, $fatherStatus, $motherStatus);
+                $family = is_array($body['family'] ?? null) ? $body['family'] : [];
                 $newAdmissionNumber = trim($body['admission_number']);
                 $admissionOwner = $this->db->prepare('SELECT student_id FROM student_admission_number_history WHERE admission_number = ?');
                 $admissionOwner->execute([$newAdmissionNumber]);
@@ -563,16 +590,23 @@ final class ApiController
                 $reason = $this->nullableString($body['reason'] ?? null, 1000);
                 $metadata = [];
                 foreach (['phone' => 40, 'gender' => 30, 'guardian_name' => 180, 'guardian_phone' => 40] as $field => $length) {
-                    $metadata[$field] = array_key_exists($field, $body)
-                        ? $this->nullableString($body[$field], $length) : $existing[$field];
+                    $familyHasField = in_array($field, ['guardian_name', 'guardian_phone'], true)
+                        && array_key_exists($field, $family);
+                    $value = $familyHasField
+                        ? $family[$field]
+                        : (array_key_exists($field, $body) ? $body[$field] : $existing[$field]);
+                    $metadata[$field] = in_array($field, ['phone', 'guardian_phone'], true)
+                        ? $this->profilePhone($value)
+                        : $this->nullableString($value, $length);
                 }
                 $metadata['date_of_birth'] = array_key_exists('date_of_birth', $body)
                     ? $this->nullableDate($body['date_of_birth']) : $existing['date_of_birth'];
                 $this->db->prepare(
-                    'UPDATE students SET admission_number = ?, full_name = ?, phone = ?, date_of_birth = ?, gender = ?, guardian_name = ?, guardian_phone = ? WHERE id = ?'
+                    'UPDATE students SET admission_number = ?, full_name = ?, phone = ?, date_of_birth = ?, gender = ?,
+                        father_status = ?, mother_status = ?, guardian_name = ?, guardian_phone = ? WHERE id = ?'
                 )->execute([
                     $newAdmissionNumber, trim($body['full_name']), $metadata['phone'], $metadata['date_of_birth'],
-                    $metadata['gender'], $metadata['guardian_name'], $metadata['guardian_phone'], $id,
+                    $metadata['gender'], $fatherStatus, $motherStatus, $metadata['guardian_name'], $metadata['guardian_phone'], $id,
                 ]);
                 $this->saveStudentFamily($id, $body);
                 $this->saveStudentPhoto($id, $photo, $removePhoto);
@@ -840,13 +874,51 @@ final class ApiController
     private function admin(string $method, array $parts): void
     {
         $user = Auth::requireRole('admin', 'super_admin');
+        if (($parts[1] ?? '') === 'team-leads' && $method === 'GET') {
+            $year = $this->activeYear();
+            if (!$year) Http::json(['academic_year' => null, 'assignments' => []]);
+            $query = $this->db->prepare(
+                'SELECT lead.academic_year_id, lead.class_id, c.name AS class_name,
+                        lead.subject_id, sub.name AS subject_name, lead.lead_teacher_id,
+                        u.display_name AS lead_name,
+                        CASE WHEN u.is_active = 1 AND u.role = "teacher" THEN 1 ELSE 0 END AS lead_is_active,
+                        lead.starts_on, lead.ends_on
+                 FROM teacher_subject_leads lead
+                 JOIN classes c ON c.id = lead.class_id
+                 JOIN subjects sub ON sub.id = lead.subject_id
+                 JOIN users u ON u.id = lead.lead_teacher_id
+                 WHERE lead.academic_year_id = ? AND lead.is_active = 1
+                 ORDER BY c.sort_order, c.name, sub.name, u.display_name'
+            );
+            $query->execute([$year['id']]);
+            Http::json(['academic_year' => $year, 'assignments' => $query->fetchAll()]);
+        }
+        if (($parts[1] ?? '') === 'team-leads' && $method === 'POST') {
+            $this->saveSubjectLead($user, Http::body());
+        }
         if (($parts[1] ?? '') === 'attendance-tracker' && $method === 'GET') {
             $this->adminAttendanceTracker();
         }
         if (($parts[1] ?? '') === 'analytics' && $method === 'GET') {
             $this->adminAnalytics();
         }
-        if (($parts[1] ?? '') === 'users' && $method === 'GET') {
+        if (($parts[1] ?? '') === 'assignment-summary' && $method === 'GET') {
+            $yearId = isset($_GET['academic_year_id'])
+                ? $this->positiveId($_GET['academic_year_id'], 'Academic year')
+                : (int)($this->activeYear()['id'] ?? 0);
+            Http::json($this->assignmentSummary($yearId));
+        }
+        if (($parts[1] ?? '') === 'assignment-history' && $method === 'GET') {
+            $this->assignmentHistory();
+        }
+        if (($parts[1] ?? '') === 'assignment-rollover' && in_array($method, ['GET', 'POST'], true)) {
+            if ($method === 'GET') $this->assignmentRolloverPreview();
+            $this->applyAssignmentRollover($user, Http::body());
+        }
+        if (($parts[1] ?? '') === 'assignment-import' && $method === 'POST') {
+            $this->importAssignments($user, Http::body());
+        }
+        if (($parts[1] ?? '') === 'users' && count($parts) === 2 && $method === 'GET') {
             Auth::requireRole('super_admin');
             $rows = $this->db->query("SELECT id, username, role, display_name, employee_number, email, is_active, must_change_password, last_login_at FROM users ORDER BY role, display_name")->fetchAll();
             $additional = [];
@@ -854,6 +926,15 @@ final class ApiController
             foreach ($rows as &$row) $row['additional_workspaces'] = $additional[$row['id']] ?? [];
             unset($row);
             Http::json(['users' => $rows]);
+        }
+        if (($parts[1] ?? '') === 'users' && isset($parts[2], $parts[3])
+            && $parts[3] === 'teacher-duties' && $method === 'GET') {
+            Auth::requireRole('super_admin');
+            $teacherId = $this->positiveId($parts[2], 'Teacher');
+            $teacher = $this->db->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher'");
+            $teacher->execute([$teacherId]);
+            if (!$teacher->fetch()) throw new HttpError(404, 'Teacher account was not found.');
+            Http::json(['duties' => $this->teacherDutySnapshot($teacherId)]);
         }
         if (($parts[1] ?? '') === 'historical-results' && $method === 'GET') {
             Auth::requireRole('super_admin');
@@ -903,8 +984,9 @@ final class ApiController
             $this->updateUser($user, $this->positiveId($parts[2], 'User'), Http::body());
         }
         if (($parts[1] ?? '') === 'review' && $method === 'GET') {
+            $activeYearId = (int)($this->activeYear()['id'] ?? 0);
             Http::requireMethod('GET');
-            $query = $this->db->query(
+            $query = $this->db->prepare(
                 "SELECT rs.id, rs.offering_id, sub.grading_mode, rs.status, rs.current_revision, rs.submitted_at, u.display_name AS teacher_name,
                         ay.name AS academic_year, c.name AS class_name, sec.name AS section_name,
                         sub.name AS subject_name, a.name AS assessment_name, a.id AS assessment_id
@@ -916,13 +998,23 @@ final class ApiController
                  JOIN assessments a ON a.id = rs.assessment_id
                  JOIN users u ON u.id = rs.teacher_id
                  JOIN academic_years ay ON ay.id = rs.academic_year_id
-                 WHERE rs.status = 'submitted' ORDER BY rs.submitted_at"
+                 WHERE rs.status = 'submitted'
+                   AND (rs.academic_year_id <> ? OR rs.team_approved_at IS NOT NULL
+                        OR rs.team_review_bypassed_at IS NOT NULL OR EXISTS (
+                       SELECT 1 FROM teacher_subject_leads lead
+                       WHERE lead.academic_year_id = rs.academic_year_id
+                         AND lead.class_id = sec.class_id AND lead.subject_id = so.subject_id
+                         AND lead.lead_teacher_id = rs.teacher_id AND lead.is_active = 1
+                   ))
+                 ORDER BY rs.submitted_at"
             );
+            $query->execute([$activeYearId]);
             Http::json(['submissions' => $this->availableAssessmentRows($query->fetchAll())]);
         }
         if (($parts[1] ?? '') === 'assignments' && $method === 'GET') {
             $query = $this->db->query(
-                'SELECT ta.id, ta.teacher_id, u.display_name AS teacher_name, so.id AS offering_id, so.academic_year_id,
+                'SELECT ta.id, ta.teacher_id, u.display_name AS teacher_name, u.username AS teacher_username,
+                        so.id AS offering_id, so.academic_year_id,
                         so.section_id, sec.name AS section_name, sec.class_id, c.name AS class_name, so.is_active AS offering_is_active,
                         so.subject_id, sub.name AS subject_name, ta.is_active, u.is_active AS teacher_is_active, u.role AS teacher_role
                  FROM teacher_assignments ta JOIN users u ON u.id = ta.teacher_id
@@ -932,11 +1024,448 @@ final class ApiController
             );
             Http::json(['assignments' => $query->fetchAll()]);
         }
-        if (($parts[1] ?? '') === 'assignments' && $method === 'POST') {
+        if (($parts[1] ?? '') === 'assignments' && count($parts) === 2 && $method === 'POST') {
             $body = Http::body();
             $this->saveAssignment($user, $body);
         }
         throw new HttpError(404, 'Admin endpoint was not found.');
+    }
+
+    private function assignmentSummary(int $yearId): array
+    {
+        if ($yearId < 1) return ['academic_year' => null, 'teachers' => [], 'conflicts' => [], 'team_turnaround' => []];
+        $year = $this->academicYearById($yearId);
+        $historical = $year['status'] !== 'active';
+        $teachers = $this->db->query(
+            "SELECT id AS teacher_id, display_name AS teacher_name, is_active
+             FROM users WHERE role = 'teacher' ORDER BY display_name"
+        )->fetchAll();
+        $byTeacher = [];
+        $teacherClassIds = $teacherSectionIds = $teacherOfferingIds = [];
+        foreach ($teachers as $teacher) {
+            $teacherId = (int)$teacher['teacher_id'];
+            $byTeacher[$teacherId] = [
+                'teacher_id' => (int)$teacher['teacher_id'],
+                'teacher_name' => $teacher['teacher_name'],
+                'is_active' => (int)$teacher['is_active'],
+                'subject_offerings' => 0, 'classes' => 0, 'sections' => 0,
+                'hrt_duties' => 0, 'subject_leads' => 0,
+            ];
+            $teacherClassIds[$teacherId] = [];
+            $teacherSectionIds[$teacherId] = [];
+            $teacherOfferingIds[$teacherId] = [];
+        }
+        $dateCondition = $historical
+            ? 'COALESCE(ta.starts_on, DATE(ta.created_at)) <= ? AND (ta.ends_on IS NULL OR ta.ends_on >= ?)'
+            : 'ta.is_active = 1 AND so.is_active = 1';
+        $subjectQuery = $this->db->prepare(
+            "SELECT DISTINCT ta.teacher_id, so.id AS offering_id,
+                    sec.class_id, so.section_id
+             FROM teacher_assignments ta
+             JOIN subject_offerings so ON so.id = ta.offering_id
+             JOIN sections sec ON sec.id = so.section_id
+             WHERE so.academic_year_id = ? AND $dateCondition"
+        );
+        $subjectParams = $historical
+            ? [$yearId, $year['ends_on'] ?? '9999-12-31', $year['starts_on'] ?? '1000-01-01']
+            : [$yearId];
+        $subjectQuery->execute($subjectParams);
+        foreach ($subjectQuery->fetchAll() as $row) {
+            if (!isset($byTeacher[(int)$row['teacher_id']])) continue;
+            $teacherId = (int)$row['teacher_id'];
+            $teacherOfferingIds[$teacherId][(int)$row['offering_id']] = true;
+            $teacherClassIds[$teacherId][(int)$row['class_id']] = true;
+            $teacherSectionIds[$teacherId][(int)$row['section_id']] = true;
+        }
+        $hrtCondition = $historical
+            ? '(ha.starts_on IS NULL OR ha.starts_on <= ?) AND (ha.ends_on IS NULL OR ha.ends_on >= ?)'
+            : 'ha.is_active = 1';
+        $hrtQuery = $this->db->prepare(
+            "SELECT ha.teacher_id, ha.section_id, sec.class_id
+             FROM homeroom_assignments ha
+             JOIN sections sec ON sec.id = ha.section_id
+             WHERE ha.academic_year_id = ? AND $hrtCondition"
+        );
+        $hrtQuery->execute($historical
+            ? [$yearId, $year['ends_on'] ?? '9999-12-31', $year['starts_on'] ?? '1000-01-01']
+            : [$yearId]);
+        foreach ($hrtQuery->fetchAll() as $row) {
+            $teacherId = (int)$row['teacher_id'];
+            if (!isset($byTeacher[$teacherId])) continue;
+            $byTeacher[$teacherId]['hrt_duties']++;
+            $teacherClassIds[$teacherId][(int)$row['class_id']] = true;
+            $teacherSectionIds[$teacherId][(int)$row['section_id']] = true;
+        }
+        $temporaryHrtCondition = $historical
+            ? 'coverage.starts_on <= ? AND coverage.ends_on >= ?'
+            : 'coverage.ends_on >= CURDATE()';
+        $temporaryHrtQuery = $this->db->prepare(
+            "SELECT coverage.covering_teacher_id AS teacher_id,
+                    coverage.section_id, sec.class_id
+             FROM temporary_homeroom_coverages coverage
+             JOIN sections sec ON sec.id = coverage.section_id
+             WHERE coverage.academic_year_id = ? AND coverage.cancelled_at IS NULL
+               AND $temporaryHrtCondition"
+        );
+        $temporaryHrtQuery->execute($historical
+            ? [$yearId, $year['ends_on'] ?? '9999-12-31', $year['starts_on'] ?? '1000-01-01']
+            : [$yearId]);
+        foreach ($temporaryHrtQuery->fetchAll() as $row) {
+            if (isset($byTeacher[(int)$row['teacher_id']])) {
+                $teacherId = (int)$row['teacher_id'];
+                $byTeacher[$teacherId]['hrt_duties']++;
+                $teacherClassIds[$teacherId][(int)$row['class_id']] = true;
+                $teacherSectionIds[$teacherId][(int)$row['section_id']] = true;
+            }
+        }
+        $leadCondition = $historical
+            ? '(lead.starts_on IS NULL OR lead.starts_on <= ?) AND (lead.ends_on IS NULL OR lead.ends_on >= ?)'
+            : 'lead.is_active = 1';
+        $leadQuery = $this->db->prepare(
+            "SELECT lead.lead_teacher_id AS teacher_id, COUNT(*) AS duty_count FROM teacher_subject_leads lead
+             WHERE lead.academic_year_id = ? AND $leadCondition GROUP BY lead.lead_teacher_id"
+        );
+        $leadQuery->execute($historical
+            ? [$yearId, $year['ends_on'] ?? '9999-12-31', $year['starts_on'] ?? '1000-01-01']
+            : [$yearId]);
+        foreach ($leadQuery->fetchAll() as $row) {
+            if (isset($byTeacher[(int)$row['teacher_id']])) $byTeacher[(int)$row['teacher_id']]['subject_leads'] = (int)$row['duty_count'];
+        }
+
+        $conflicts = $hrtConflicts = [];
+        if (!$historical) {
+            $conflictQuery = $this->db->prepare(
+                'SELECT so.id AS offering_id, c.name AS class_name, sec.name AS section_name,
+                        sub.name AS subject_name, COUNT(DISTINCT ta.teacher_id) AS teacher_count,
+                        GROUP_CONCAT(DISTINCT u.display_name ORDER BY u.display_name SEPARATOR ", ") AS teacher_names
+                 FROM subject_offerings so
+                 JOIN sections sec ON sec.id = so.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN subjects sub ON sub.id = so.subject_id
+                 JOIN teacher_assignments ta ON ta.offering_id = so.id AND ta.is_active = 1
+                 JOIN users u ON u.id = ta.teacher_id AND u.is_active = 1 AND u.role = "teacher"
+                 WHERE so.academic_year_id = ? AND so.is_active = 1
+                 GROUP BY so.id, c.name, sec.name, sub.name HAVING COUNT(DISTINCT ta.teacher_id) > 1'
+            );
+            $conflictQuery->execute([$yearId]);
+            $conflicts = $conflictQuery->fetchAll();
+            $hrtConflictQuery = $this->db->prepare(
+                'SELECT "section" AS conflict_type, sec.name AS section_name, c.name AS class_name,
+                        COUNT(DISTINCT ha.teacher_id) AS assignment_count,
+                        GROUP_CONCAT(DISTINCT u.display_name ORDER BY u.display_name SEPARATOR ", ") AS teacher_names
+                 FROM homeroom_assignments ha
+                 JOIN sections sec ON sec.id = ha.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN users u ON u.id = ha.teacher_id AND u.is_active = 1 AND u.role = "teacher"
+                 WHERE ha.academic_year_id = ? AND ha.is_active = 1
+                 GROUP BY sec.id, sec.name, c.name HAVING COUNT(DISTINCT ha.teacher_id) > 1
+                 UNION ALL
+                 SELECT "teacher" AS conflict_type, GROUP_CONCAT(DISTINCT sec.name ORDER BY sec.name SEPARATOR ", ") AS section_name,
+                        GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ", ") AS class_name,
+                        COUNT(DISTINCT ha.section_id) AS assignment_count,
+                        u.display_name AS teacher_names
+                 FROM homeroom_assignments ha
+                 JOIN sections sec ON sec.id = ha.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN users u ON u.id = ha.teacher_id AND u.is_active = 1 AND u.role = "teacher"
+                 WHERE ha.academic_year_id = ? AND ha.is_active = 1
+                 GROUP BY ha.teacher_id, u.display_name HAVING COUNT(DISTINCT ha.section_id) > 1'
+            );
+            $hrtConflictQuery->execute([$yearId, $yearId]);
+            $hrtConflicts = $hrtConflictQuery->fetchAll();
+        }
+        $turnaroundQuery = $this->db->prepare(
+            "SELECT approval.reviewer_id AS teacher_id, reviewer.display_name AS teacher_name,
+                    COUNT(*) AS reviewed_count,
+                    ROUND(AVG(TIMESTAMPDIFF(MINUTE, result.submitted_at, approval.created_at)), 1) AS average_minutes
+             FROM result_approvals approval
+             JOIN result_sets result ON result.id = approval.result_set_id
+             JOIN users reviewer ON reviewer.id = approval.reviewer_id
+             WHERE result.academic_year_id = ? AND approval.created_at >= result.submitted_at
+               AND (approval.action = 'team_approved'
+                    OR (approval.action = 'returned' AND reviewer.role = 'teacher'))
+             GROUP BY approval.reviewer_id, reviewer.display_name
+             ORDER BY reviewer.display_name"
+        );
+        $turnaroundQuery->execute([$yearId]);
+        foreach ($byTeacher as $teacherId => &$teacher) {
+            $teacher['subject_offerings'] = count($teacherOfferingIds[$teacherId]);
+            $teacher['classes'] = count($teacherClassIds[$teacherId]);
+            $teacher['sections'] = count($teacherSectionIds[$teacherId]);
+        }
+        unset($teacher);
+        return [
+            'academic_year' => $year,
+            'teachers' => array_values($byTeacher),
+            'conflicts' => $conflicts,
+            'hrt_conflicts' => $hrtConflicts,
+            'team_turnaround' => $turnaroundQuery->fetchAll(),
+        ];
+    }
+
+    private function assignmentHistory(): void
+    {
+        $limit = max(1, min(200, (int)($_GET['limit'] ?? 50)));
+        $where = [
+            "ae.action IN ('teacher_assignment_changed','teacher_assignment_removed','teacher_assignments_imported','homeroom_assignment_changed','homeroom_assignment_removed','homeroom_assignment_transferred','homeroom_assignment_copied','temporary_homeroom_coverage_created','temporary_homeroom_coverage_cancelled','temporary_homeroom_coverage_transferred','subject_team_lead_assigned','subject_team_lead_removed','subject_team_lead_transferred','subject_team_lead_copied','teacher_duties_transferred','teacher_assignments_rolled_over','unfinished_result_handed_over')",
+        ];
+        $params = [];
+        if (isset($_GET['before_id'])) {
+            $where[] = 'ae.id < ?';
+            $params[] = $this->positiveId($_GET['before_id'], 'History cursor');
+        }
+        $search = $this->nullableString($_GET['search'] ?? null, 200);
+        if ($search !== null) {
+            $where[] = '(LOWER(actor.display_name) LIKE ? OR LOWER(ae.action) LIKE ? OR LOWER(ae.details) LIKE ?)';
+            $pattern = '%' . mb_strtolower($search) . '%';
+            array_push($params, $pattern, $pattern, $pattern);
+        }
+        $query = $this->db->prepare(
+            'SELECT ae.id, ae.action, ae.entity_type, ae.entity_id, ae.details, ae.created_at,
+                    ae.actor_role, actor.display_name AS actor_name
+             FROM audit_events ae LEFT JOIN users actor ON actor.id = ae.actor_id
+             WHERE ' . implode(' AND ', $where) . ' ORDER BY ae.id DESC LIMIT ?'
+        );
+        foreach ($params as $index => $value) $query->bindValue($index + 1, $value);
+        $query->bindValue(count($params) + 1, $limit + 1, PDO::PARAM_INT);
+        $query->execute();
+        $events = $query->fetchAll();
+        $more = count($events) > $limit;
+        if ($more) array_pop($events);
+        Http::json(['events' => $events, 'next_cursor' => $more && $events ? (int)$events[count($events) - 1]['id'] : null]);
+    }
+
+    private function importAssignments(array $actor, array $body): void
+    {
+        $rows = $body['assignments'] ?? null;
+        if (!is_array($rows) || $rows === [] || count($rows) > 500) {
+            throw new HttpError(422, 'Import between 1 and 500 subject assignment rows.');
+        }
+        $activeYearId = (int)($this->activeYear()['id'] ?? 0);
+        if (!$activeYearId) throw new HttpError(422, 'An active academic year is required to import assignments.');
+        $assignments = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) throw new HttpError(422, 'An assignment import row is invalid.');
+            $offeringId = $this->positiveId($row['offering_id'] ?? null, 'Subject offering');
+            $teacherId = $this->positiveId($row['teacher_id'] ?? null, 'Teacher');
+            if (isset($assignments[$offeringId]) && $assignments[$offeringId] !== $teacherId) {
+                throw new HttpError(422, 'The CSV assigns one offering to multiple teachers.');
+            }
+            $assignments[$offeringId] = $teacherId;
+        }
+        ksort($assignments, SORT_NUMERIC);
+        $teacherIds = array_values(array_unique(array_values($assignments)));
+        sort($teacherIds, SORT_NUMERIC);
+        $this->db->beginTransaction();
+        try {
+            $yearLock = $this->db->prepare('SELECT id FROM academic_years WHERE id = ? AND status = "active" FOR UPDATE');
+            $yearLock->execute([$activeYearId]);
+            if (!$yearLock->fetchColumn()) throw new HttpError(409, 'The active academic year changed. Reload and retry.');
+            $teacherLock = $this->db->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher' AND is_active = 1 FOR UPDATE");
+            foreach ($teacherIds as $teacherId) {
+                $teacherLock->execute([$teacherId]);
+                if (!$teacherLock->fetchColumn()) throw new HttpError(422, 'Every imported teacher must have an active teacher account.');
+            }
+            $offeringLock = $this->db->prepare(
+                'SELECT id FROM subject_offerings WHERE id = ? AND academic_year_id = ? AND is_active = 1 FOR UPDATE'
+            );
+            foreach ($assignments as $offeringId => $teacherId) {
+                $offeringLock->execute([$offeringId, $activeYearId]);
+                if (!$offeringLock->fetchColumn()) throw new HttpError(422, 'An imported subject offering is unavailable in the active academic year.');
+                $this->writeTeacherAssignment($actor, (int)$offeringId, $teacherId, true);
+            }
+            $this->writeAudit($actor, 'teacher_assignments_imported', 'academic_year', (string)$activeYearId, [
+                'assignment_count' => count($assignments), 'teacher_count' => count($teacherIds),
+            ]);
+            $this->db->commit();
+            Http::json(['success' => true, 'assignment_count' => count($assignments)]);
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    private function assignmentRolloverPlan(int $sourceYearId, int $targetYearId): array
+    {
+        if ($sourceYearId === $targetYearId) throw new HttpError(422, 'Choose a different source academic year.');
+        $source = $this->academicYearById($sourceYearId);
+        $target = $this->academicYearById($targetYearId);
+        if ($target['status'] !== 'active') throw new HttpError(409, 'Assignments can only be copied into the active academic year.');
+        $plan = ['subject' => [], 'homeroom' => [], 'lead' => [], 'skipped' => [
+            'inactive_teacher' => 0, 'missing_offering' => 0, 'existing_assignment' => 0, 'hrt_conflict' => 0, 'existing_lead' => 0,
+        ]];
+        $subjectRows = $this->db->prepare(
+            'SELECT source.teacher_id, source_offering.id AS source_offering_id,
+                    target_offering.id AS target_offering_id, teacher.display_name
+             FROM teacher_assignments source
+             JOIN subject_offerings source_offering ON source_offering.id = source.offering_id
+             JOIN sections source_section ON source_section.id = source_offering.section_id
+             JOIN users teacher ON teacher.id = source.teacher_id
+             LEFT JOIN subject_offerings target_offering
+               ON target_offering.academic_year_id = ? AND target_offering.section_id = source_offering.section_id
+              AND target_offering.subject_id = source_offering.subject_id AND target_offering.is_active = 1
+             WHERE source_offering.academic_year_id = ? AND source.is_active = 1
+             ORDER BY source_offering.id'
+        );
+        $subjectRows->execute([$targetYearId, $sourceYearId]);
+        foreach ($subjectRows->fetchAll() as $row) {
+            if ($row['target_offering_id'] === null) {
+                $plan['skipped']['missing_offering']++;
+                continue;
+            }
+            if ($row['teacher_id'] && !$this->isActiveTeacher((int)$row['teacher_id'])) {
+                $plan['skipped']['inactive_teacher']++;
+                continue;
+            }
+            $assigned = $this->db->prepare('SELECT 1 FROM teacher_assignments WHERE offering_id = ? AND is_active = 1 LIMIT 1');
+            $assigned->execute([$row['target_offering_id']]);
+            if ($assigned->fetchColumn()) {
+                $plan['skipped']['existing_assignment']++;
+                continue;
+            }
+            $plan['subject'][] = ['offering_id' => (int)$row['target_offering_id'], 'teacher_id' => (int)$row['teacher_id']];
+        }
+
+        $targetHrtTeachers = [];
+        $targetHrtSections = [];
+        $targetHrtQuery = $this->db->prepare('SELECT section_id, teacher_id FROM homeroom_assignments WHERE academic_year_id = ? AND is_active = 1');
+        $targetHrtQuery->execute([$targetYearId]);
+        foreach ($targetHrtQuery->fetchAll() as $row) {
+            $targetHrtSections[(int)$row['section_id']] = true;
+            $targetHrtTeachers[(int)$row['teacher_id']] = true;
+        }
+        $sourceHrt = $this->db->prepare(
+            'SELECT teacher_id, section_id FROM homeroom_assignments WHERE academic_year_id = ? AND is_active = 1 ORDER BY section_id'
+        );
+        $sourceHrt->execute([$sourceYearId]);
+        foreach ($sourceHrt->fetchAll() as $row) {
+            $teacherId = (int)$row['teacher_id'];
+            $sectionId = (int)$row['section_id'];
+            if (!$this->isActiveTeacher($teacherId)) {
+                $plan['skipped']['inactive_teacher']++;
+            } elseif (isset($targetHrtSections[$sectionId]) || isset($targetHrtTeachers[$teacherId])) {
+                $plan['skipped']['hrt_conflict']++;
+            } else {
+                $plan['homeroom'][] = ['section_id' => $sectionId, 'teacher_id' => $teacherId];
+                $targetHrtSections[$sectionId] = true;
+                $targetHrtTeachers[$teacherId] = true;
+            }
+        }
+
+        $targetLeads = $this->db->prepare(
+            'SELECT class_id, subject_id FROM teacher_subject_leads WHERE academic_year_id = ? AND is_active = 1'
+        );
+        $targetLeads->execute([$targetYearId]);
+        $targetLeadKeys = [];
+        foreach ($targetLeads->fetchAll() as $row) $targetLeadKeys[$row['class_id'] . ':' . $row['subject_id']] = true;
+        $targetOfferings = $this->db->prepare(
+            'SELECT DISTINCT sec.class_id, offering.subject_id
+             FROM subject_offerings offering
+             JOIN sections sec ON sec.id = offering.section_id
+             WHERE offering.academic_year_id = ? AND offering.is_active = 1'
+        );
+        $targetOfferings->execute([$targetYearId]);
+        $targetOfferingKeys = [];
+        foreach ($targetOfferings->fetchAll() as $row) $targetOfferingKeys[$row['class_id'] . ':' . $row['subject_id']] = true;
+        $sourceLeads = $this->db->prepare(
+            'SELECT lead_teacher_id, class_id, subject_id FROM teacher_subject_leads
+             WHERE academic_year_id = ? AND is_active = 1 ORDER BY class_id, subject_id'
+        );
+        $sourceLeads->execute([$sourceYearId]);
+        foreach ($sourceLeads->fetchAll() as $row) {
+            $key = $row['class_id'] . ':' . $row['subject_id'];
+            if (!$this->isActiveTeacher((int)$row['lead_teacher_id'])) {
+                $plan['skipped']['inactive_teacher']++;
+            } elseif (!isset($targetOfferingKeys[$key])) {
+                $plan['skipped']['missing_offering']++;
+            } elseif (isset($targetLeadKeys[$key])) {
+                $plan['skipped']['existing_lead']++;
+            } else {
+                $plan['lead'][] = [
+                    'lead_teacher_id' => (int)$row['lead_teacher_id'],
+                    'class_id' => (int)$row['class_id'], 'subject_id' => (int)$row['subject_id'],
+                ];
+                $targetLeadKeys[$key] = true;
+            }
+        }
+        $plan['source_year'] = $source;
+        $plan['target_year'] = $target;
+        $plan['counts'] = [
+            'subject' => count($plan['subject']), 'homeroom' => count($plan['homeroom']), 'lead' => count($plan['lead']),
+        ];
+        return $plan;
+    }
+
+    private function isActiveTeacher(int $teacherId): bool
+    {
+        $query = $this->db->prepare("SELECT 1 FROM users WHERE id = ? AND role = 'teacher' AND is_active = 1");
+        $query->execute([$teacherId]);
+        return (bool)$query->fetchColumn();
+    }
+
+    private function assignmentRolloverPreview(): void
+    {
+        $target = $this->activeYear();
+        $years = $this->db->query(
+            'SELECT id, name, starts_on, ends_on, status FROM academic_years ORDER BY starts_on DESC, id DESC'
+        )->fetchAll();
+        $preview = null;
+        if (isset($_GET['source_year_id']) && $_GET['source_year_id'] !== '') {
+            if (!$target) throw new HttpError(409, 'Create and activate an academic year before copying assignments.');
+            $plan = $this->assignmentRolloverPlan(
+                $this->positiveId($_GET['source_year_id'], 'Source academic year'),
+                (int)$target['id']
+            );
+            $preview = [
+                'source_year' => $plan['source_year'],
+                'target_year' => $plan['target_year'],
+                'counts' => $plan['counts'],
+                'skipped' => $plan['skipped'],
+            ];
+        }
+        Http::json(['target_year' => $target, 'academic_years' => $years, 'preview' => $preview]);
+    }
+
+    private function applyAssignmentRollover(array $actor, array $body): void
+    {
+        $sourceYearId = $this->positiveId($body['source_year_id'] ?? null, 'Source academic year');
+        $target = $this->activeYear(true);
+        $targetYearId = (int)$target['id'];
+        $this->db->beginTransaction();
+        try {
+            $yearLock = $this->db->prepare('SELECT id, status FROM academic_years WHERE id IN (?, ?) ORDER BY id FOR UPDATE');
+            $yearLock->execute([$sourceYearId, $targetYearId]);
+            if (count($yearLock->fetchAll()) !== 2) throw new HttpError(404, 'One of the selected academic years no longer exists.');
+            $plan = $this->assignmentRolloverPlan($sourceYearId, $targetYearId);
+            foreach ($plan['subject'] as $row) $this->writeTeacherAssignment($actor, $row['offering_id'], $row['teacher_id'], true);
+            foreach ($plan['homeroom'] as $row) {
+                $this->db->prepare(
+                    'INSERT INTO homeroom_assignments (academic_year_id, section_id, teacher_id, is_active, starts_on)
+                     VALUES (?, ?, ?, 1, CURDATE())'
+                )->execute([$targetYearId, $row['section_id'], $row['teacher_id']]);
+                $this->writeAudit($actor, 'homeroom_assignment_copied', 'homeroom_assignment',
+                    $targetYearId . ':' . $row['section_id'], ['source_year_id' => $sourceYearId, 'teacher_id' => $row['teacher_id']]);
+            }
+            foreach ($plan['lead'] as $row) {
+                $this->db->prepare(
+                    'INSERT INTO teacher_subject_leads
+                        (academic_year_id, class_id, subject_id, lead_teacher_id, is_active, starts_on, assigned_by, updated_by)
+                     VALUES (?, ?, ?, ?, 1, CURDATE(), ?, ?)'
+                )->execute([$targetYearId, $row['class_id'], $row['subject_id'], $row['lead_teacher_id'], $actor['id'], $actor['id']]);
+                $this->writeAudit($actor, 'subject_team_lead_copied', 'teacher_subject_lead',
+                    $targetYearId . ':' . $row['class_id'] . ':' . $row['subject_id'], [
+                        'source_year_id' => $sourceYearId, 'lead_teacher_id' => $row['lead_teacher_id'],
+                    ]);
+            }
+            $this->writeAudit($actor, 'teacher_assignments_rolled_over', 'academic_year', (string)$targetYearId, [
+                'source_year_id' => $sourceYearId, 'copied' => $plan['counts'], 'skipped' => $plan['skipped'],
+            ]);
+            $this->db->commit();
+            Http::json(['success' => true, 'copied' => $plan['counts'], 'skipped' => $plan['skipped']]);
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
     }
 
     private function adminAttendanceTracker(): void
@@ -957,11 +1486,17 @@ final class ApiController
              FROM academic_years y
              JOIN classes c ON c.is_active = 1
              JOIN sections sec ON sec.class_id = c.id AND sec.is_active = 1
-             LEFT JOIN users teacher ON teacher.id = (
-                 SELECT h.teacher_id FROM homeroom_assignments h
-                 JOIN users u ON u.id = h.teacher_id AND u.is_active = 1 AND u.role = "teacher"
-                 WHERE h.academic_year_id = y.id AND h.section_id = sec.id AND h.is_active = 1
-                 ORDER BY h.id DESC LIMIT 1
+             LEFT JOIN users teacher ON teacher.id = COALESCE(
+                 (SELECT cover.covering_teacher_id FROM temporary_homeroom_coverages cover
+                  JOIN users substitute ON substitute.id = cover.covering_teacher_id
+                      AND substitute.is_active = 1 AND substitute.role = "teacher"
+                  WHERE cover.academic_year_id = y.id AND cover.section_id = sec.id
+                    AND cover.cancelled_at IS NULL AND cover.starts_on <= CURDATE() AND cover.ends_on >= CURDATE()
+                  ORDER BY cover.id DESC LIMIT 1),
+                 (SELECT h.teacher_id FROM homeroom_assignments h
+                  JOIN users u ON u.id = h.teacher_id AND u.is_active = 1 AND u.role = "teacher"
+                  WHERE h.academic_year_id = y.id AND h.section_id = sec.id AND h.is_active = 1
+                  ORDER BY h.id DESC LIMIT 1)
              )
              LEFT JOIN (
                  SELECT academic_year_id, section_id, COUNT(*) AS student_count
@@ -1164,12 +1699,103 @@ final class ApiController
 
     private function teachers(string $method, array $parts): void
     {
+        if (($parts[1] ?? '') === 'homeroom-coverages' && $method === 'GET') {
+            $user = Auth::requireRole('teacher', 'admin', 'super_admin');
+            $year = $this->activeYear();
+            if (!$year) Http::json(['academic_year' => null, 'coverages' => []]);
+            $teacherFilter = '';
+            $params = [$year['id']];
+            if ($user['role'] === 'teacher') {
+                $teacherFilter = ' AND (coverage.covering_teacher_id = ? OR coverage.regular_teacher_id = ?)';
+                $params[] = $user['id'];
+                $params[] = $user['id'];
+            }
+            $query = $this->db->prepare(
+                'SELECT coverage.id, coverage.academic_year_id, coverage.section_id, sec.class_id,
+                        c.name AS class_name, sec.name AS section_name,
+                        coverage.regular_teacher_id, regular.display_name AS regular_teacher_name,
+                        coverage.covering_teacher_id, covering.display_name AS covering_teacher_name,
+                        coverage.starts_on, coverage.ends_on, coverage.reason
+                 FROM temporary_homeroom_coverages coverage
+                 JOIN academic_years year ON year.id = coverage.academic_year_id AND year.status = "active"
+                 JOIN sections sec ON sec.id = coverage.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN users regular ON regular.id = coverage.regular_teacher_id
+                 JOIN users covering ON covering.id = coverage.covering_teacher_id
+                 WHERE coverage.academic_year_id = ? AND coverage.cancelled_at IS NULL' . $teacherFilter . '
+                 ORDER BY coverage.starts_on, c.sort_order, sec.name'
+            );
+            $query->execute($params);
+            Http::json(['academic_year' => $year, 'coverages' => $query->fetchAll()]);
+        }
+        if (($parts[1] ?? '') === 'team-review' && $method === 'GET') {
+            $teacher = Auth::requireRole('teacher');
+            $year = $this->activeYear();
+            if (!$year) Http::json(['is_team_lead' => false, 'academic_year' => null, 'submissions' => []]);
+            $leadCheck = $this->db->prepare(
+                'SELECT 1 FROM teacher_subject_leads
+                 WHERE academic_year_id = ? AND lead_teacher_id = ? AND is_active = 1 LIMIT 1'
+            );
+            $leadCheck->execute([$year['id'], $teacher['id']]);
+            if (!$leadCheck->fetchColumn()) {
+                Http::json(['is_team_lead' => false, 'academic_year' => $year, 'submissions' => []]);
+            }
+            $logicalResultSql = $this->latestLogicalResultSql();
+            $query = $this->db->prepare(
+                "SELECT rs.id, rs.status, rs.current_revision, rs.submitted_at, rs.team_approved_at,
+                        rs.team_review_bypassed_at,
+                        (SELECT COALESCE(MAX(approval.id), 0) FROM result_approvals approval WHERE approval.result_set_id = rs.id) AS review_event,
+                        rs.teacher_id, u.display_name AS teacher_name, rs.offering_id,
+                        so.subject_id, sub.name AS subject_name, so.section_id, sec.name AS section_name,
+                        sec.class_id, c.name AS class_name, rs.assessment_id,
+                        a.stable_key AS assessment_stable_key, a.name AS assessment_name,
+                        a.mode AS assessment_mode, a.teacher_comments AS saved_teacher_comments,
+                        CASE WHEN fa.is_included = 1 THEN fa.maximum_marks ELSE 0 END AS fa_maximum,
+                        CASE WHEN sa.is_included = 1 THEN sa.maximum_marks ELSE 0 END AS sa_maximum,
+                        r.id AS revision_id, r.revision_number, st.id AS student_id,
+                        st.admission_number, st.full_name, rr.formative_marks, rr.summative_marks,
+                        rr.exam_attendance, rr.grade, rr.effective_percentage, rr.eligible_maximum,
+                        rr.award_note, rr.teacher_comment, sub.grading_mode
+                 FROM result_sets rs
+                 JOIN subject_offerings so ON so.id = rs.offering_id
+                 JOIN sections sec ON sec.id = so.section_id
+                 JOIN teacher_subject_leads lead ON lead.academic_year_id = rs.academic_year_id
+                    AND lead.class_id = sec.class_id
+                    AND lead.subject_id = so.subject_id AND lead.lead_teacher_id = ? AND lead.is_active = 1
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN subjects sub ON sub.id = so.subject_id
+                 JOIN users u ON u.id = rs.teacher_id
+                 JOIN assessments a ON a.id = rs.assessment_id
+                 LEFT JOIN assessment_components fa ON fa.assessment_id = a.id AND fa.component = 'fa'
+                 LEFT JOIN assessment_components sa ON sa.assessment_id = a.id AND sa.component = 'sa'
+                 LEFT JOIN result_revisions r ON r.result_set_id = rs.id AND r.revision_number = rs.current_revision
+                 LEFT JOIN student_result_rows rr ON rr.revision_id = r.id
+                 LEFT JOIN students st ON st.id = rr.student_id
+                 WHERE rs.academic_year_id = ? AND rs.status = 'submitted' AND rs.team_approved_at IS NULL
+                   AND rs.team_review_bypassed_at IS NULL
+                   AND rs.teacher_id <> ? AND ($logicalResultSql)
+                 ORDER BY c.sort_order, sec.name, sub.name, a.sort_order, u.display_name, st.full_name"
+            );
+            $query->execute([$teacher['id'], $year['id'], $teacher['id']]);
+            $rows = $this->exceptions->rows($this->availableAssessmentRows($query->fetchAll()));
+            foreach ($rows as &$row) {
+                $row['review_due_at'] = $this->teamReviewDueAt((string)$row['submitted_at']);
+            }
+            unset($row);
+            Http::json(['is_team_lead' => true, 'academic_year' => $year, 'submissions' => $rows]);
+        }
         if (($parts[1] ?? '') === 'years' && $method === 'GET') {
             $user = Auth::requireRole('teacher', 'admin', 'super_admin');
             $params = [];
             $teacherFilter = '';
             if ($user['role'] === 'teacher') {
-                $teacherFilter = ' WHERE ta.teacher_id = ? OR ha.teacher_id = ?';
+                $teacherFilter = ' WHERE ta.teacher_id = ? OR ha.teacher_id = ?
+                    OR EXISTS (SELECT 1 FROM temporary_homeroom_coverages coverage
+                        WHERE coverage.academic_year_id = ay.id AND coverage.covering_teacher_id = ?
+                          AND ay.status = "active"
+                          AND coverage.cancelled_at IS NULL
+                          AND coverage.starts_on <= CURDATE() AND coverage.ends_on >= CURDATE())';
+                $params[] = $user['id'];
                 $params[] = $user['id'];
                 $params[] = $user['id'];
             }
@@ -1238,6 +1864,9 @@ final class ApiController
             Http::json(['homeroom_assignments' => $query->fetchAll()]);
         }
         Auth::requireRole('admin', 'super_admin');
+        if (($parts[1] ?? '') === 'homeroom-coverages' && $method === 'POST') {
+            $this->saveTemporaryHomeroomCoverage(Auth::requireRole('admin', 'super_admin'), Http::body());
+        }
         if (($parts[1] ?? '') === 'homeroom' && $method === 'POST') {
             $actor = Auth::requireRole('admin', 'super_admin');
             $body = Http::body();
@@ -1319,7 +1948,18 @@ final class ApiController
                           AND homeroom_section.class_id = v.class_id
                           AND ha.teacher_id = ?' . $homeroomActiveFilter . '
                     )
+                    OR EXISTS (
+                        SELECT 1 FROM temporary_homeroom_coverages coverage
+                        JOIN sections cover_section ON cover_section.id = coverage.section_id
+                        JOIN academic_years cover_year ON cover_year.id = coverage.academic_year_id AND cover_year.status = "active"
+                        WHERE coverage.academic_year_id = v.academic_year_id
+                          AND cover_section.class_id = v.class_id
+                          AND coverage.covering_teacher_id = ?
+                          AND coverage.cancelled_at IS NULL
+                          AND coverage.starts_on <= CURDATE() AND coverage.ends_on >= CURDATE()
+                    )
                 )';
+                $params[] = $user['id'];
                 $params[] = $user['id'];
                 $params[] = $user['id'];
             } else {
@@ -1501,10 +2141,16 @@ final class ApiController
             }
             $logicalResultSql = $this->latestLogicalResultSql();
             $query = $this->db->prepare(
-                "SELECT rs.id, rs.status, rs.current_revision, rs.submitted_at, rs.approved_at, rs.updated_at, rs.review_note,
+                "SELECT rs.id, rs.status, rs.current_revision, rs.submitted_at, rs.team_approved_at,
+                rs.team_review_bypassed_at,
+                        rs.approved_at, rs.updated_at, rs.review_note,
                         (SELECT COALESCE(MAX(review_event.id), 0) FROM result_approvals review_event WHERE review_event.result_set_id = rs.id) AS review_event,
                         ($logicalResultSql) AS is_current_logical_result,
                         rs.teacher_id, teacher.display_name AS teacher_name, approver.display_name AS approved_by,
+                        EXISTS (SELECT 1 FROM teacher_subject_leads own_lead
+                            WHERE own_lead.academic_year_id = rs.academic_year_id
+                              AND own_lead.class_id = sec.class_id AND own_lead.subject_id = so.subject_id
+                              AND own_lead.lead_teacher_id = rs.teacher_id AND own_lead.is_active = 1) AS teacher_is_subject_lead,
                         (SELECT MAX(return_event.id) FROM result_approvals return_event WHERE return_event.result_set_id = rs.id AND return_event.action = 'returned') AS return_event_id,
                         rs.offering_id, so.subject_id, sub.name AS subject_name, so.section_id, sec.class_id,
                         rs.assessment_id, a.stable_key AS assessment_stable_key, a.name AS assessment_name, a.mode AS assessment_mode,
@@ -1577,6 +2223,10 @@ final class ApiController
             $actor = Auth::requireRole('admin', 'super_admin');
             $id = $this->positiveId($parts[2], 'Result');
             $this->reviewResult($actor, $id, Http::body());
+        }
+        if (isset($parts[1]) && ($parts[2] ?? '') === 'team-review' && $method === 'POST') {
+            $actor = Auth::requireRole('teacher');
+            $this->reviewResult($actor, $this->positiveId($parts[1], 'Result'), Http::body(), true);
         }
         if (($parts[1] ?? '') === 'attendance-cases' && $method === 'GET') {
             Auth::requireRole('admin', 'super_admin');
@@ -2519,8 +3169,26 @@ final class ApiController
         if ($password !== null && $id === (int)$actor['id']) {
             throw new HttpError(422, 'Use the password-change page to change your own password.');
         }
+        $leavingTeacher = $existing['role'] === 'teacher'
+            && ((!$active && (int)$existing['is_active'] === 1) || $role !== 'teacher');
         $this->db->beginTransaction();
         try {
+            if ($leavingTeacher) {
+                $this->db->query(
+                    'SELECT id FROM academic_years WHERE status = "active" ORDER BY id DESC LIMIT 1 FOR UPDATE'
+                )->fetchColumn();
+            }
+            $lockUser = $this->db->prepare('SELECT role, is_active FROM users WHERE id = ? FOR UPDATE');
+            $lockUser->execute([$id]);
+            $lockedUser = $lockUser->fetch();
+            if (!$lockedUser || $lockedUser['role'] !== $existing['role']
+                || (int)$lockedUser['is_active'] !== (int)$existing['is_active']) {
+                throw new HttpError(409, 'This account changed while you were editing it. Reload and try again.');
+            }
+            $transferSummary = null;
+            if ($leavingTeacher) {
+                $transferSummary = $this->transferTeacherDuties($actor, $id, $body['duty_transfers'] ?? null);
+            }
             $this->db->prepare('UPDATE users SET username = ? WHERE id = ?')->execute([$username, $id]);
             if ($password !== null) {
                 $statement = $this->db->prepare('UPDATE users SET display_name = ?, role = ?, is_active = ?, must_change_password = 1, password_hash = ? WHERE id = ?');
@@ -2533,9 +3201,12 @@ final class ApiController
                 $this->db->prepare('INSERT INTO teacher_profiles (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id)')->execute([$id]);
             }
             $this->saveWorkspaceGrants($id, $role, $body);
-            if (!$active || $role !== 'teacher') {
+            if ((!$active || $role !== 'teacher') && !$leavingTeacher) {
                 $this->db->prepare('UPDATE teacher_assignments ta JOIN subject_offerings so ON so.id = ta.offering_id JOIN academic_years ay ON ay.id = so.academic_year_id SET ta.is_active = 0, ta.ends_on = CURDATE() WHERE ta.teacher_id = ? AND ay.status = "active" AND ta.is_active = 1')->execute([$id]);
                 $this->db->prepare('UPDATE homeroom_assignments ha JOIN academic_years ay ON ay.id = ha.academic_year_id SET ha.is_active = 0 WHERE ha.teacher_id = ? AND ay.status = "active"')->execute([$id]);
+            }
+            if ($transferSummary !== null) {
+                $this->writeAudit($actor, 'teacher_duties_transferred', 'user', (string)$id, $transferSummary);
             }
             $this->writeAudit($actor, $password === null ? 'administrative_user_updated' : 'administrative_user_password_reset', 'user', (string)$id, [
                 'before' => $existing,
@@ -2548,6 +3219,243 @@ final class ApiController
             throw $error;
         }
         Http::json(['success' => true]);
+    }
+
+    private function teacherDutySnapshot(int $teacherId): array
+    {
+        $year = $this->activeYear();
+        $subjectAssignments = $homeroomAssignments = $temporaryCoverages = $subjectLeads = [];
+        if ($year) {
+            $subjectQuery = $this->db->prepare(
+                'SELECT ta.offering_id, so.section_id, sec.class_id, c.name AS class_name,
+                        sec.name AS section_name, sub.id AS subject_id, sub.name AS subject_name
+                 FROM teacher_assignments ta
+                 JOIN subject_offerings so ON so.id = ta.offering_id
+                 JOIN sections sec ON sec.id = so.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 JOIN subjects sub ON sub.id = so.subject_id
+                 WHERE ta.teacher_id = ? AND ta.is_active = 1 AND so.academic_year_id = ?
+                 ORDER BY ta.offering_id'
+            );
+            $subjectQuery->execute([$teacherId, $year['id']]);
+            $subjectAssignments = $subjectQuery->fetchAll();
+            $homeroomQuery = $this->db->prepare(
+                'SELECT ha.id, ha.section_id, sec.class_id, c.name AS class_name, sec.name AS section_name
+                 FROM homeroom_assignments ha
+                 JOIN sections sec ON sec.id = ha.section_id
+                 JOIN classes c ON c.id = sec.class_id
+                 WHERE ha.teacher_id = ? AND ha.academic_year_id = ? AND ha.is_active = 1
+                 ORDER BY ha.section_id'
+            );
+            $homeroomQuery->execute([$teacherId, $year['id']]);
+            $homeroomAssignments = $homeroomQuery->fetchAll();
+            $temporaryQuery = $this->db->prepare(
+                'SELECT id, section_id, regular_teacher_id, covering_teacher_id, starts_on, ends_on
+                 FROM temporary_homeroom_coverages
+                 WHERE academic_year_id = ? AND cancelled_at IS NULL AND ends_on >= CURDATE()
+                   AND (regular_teacher_id = ? OR covering_teacher_id = ?)
+                 ORDER BY section_id, starts_on'
+            );
+            $temporaryQuery->execute([$year['id'], $teacherId, $teacherId]);
+            $temporaryCoverages = $temporaryQuery->fetchAll();
+            $leadQuery = $this->db->prepare(
+                'SELECT lead.class_id, c.name AS class_name, lead.subject_id, sub.name AS subject_name
+                 FROM teacher_subject_leads lead
+                 JOIN classes c ON c.id = lead.class_id
+                 JOIN subjects sub ON sub.id = lead.subject_id
+                 WHERE lead.lead_teacher_id = ? AND lead.academic_year_id = ? AND lead.is_active = 1
+                 ORDER BY lead.class_id, lead.subject_id'
+            );
+            $leadQuery->execute([$teacherId, $year['id']]);
+            $subjectLeads = $leadQuery->fetchAll();
+        }
+        return [
+            'academic_year' => $year,
+            'subject_assignments' => $subjectAssignments,
+            'homeroom_assignments' => $homeroomAssignments,
+            'temporary_homeroom_coverages' => $temporaryCoverages,
+            'subject_leads' => $subjectLeads,
+            'counts' => [
+                'subject_assignments' => count($subjectAssignments),
+                'homeroom_assignments' => count($homeroomAssignments) + count($temporaryCoverages),
+                'subject_leads' => count($subjectLeads),
+            ],
+        ];
+    }
+
+    private function transferTeacherDuties(array $actor, int $teacherId, mixed $dutyTransfers): array
+    {
+        $snapshot = $this->teacherDutySnapshot($teacherId);
+        $counts = $snapshot['counts'];
+        $total = array_sum($counts);
+        if ($total === 0) return ['academic_year_id' => $snapshot['academic_year']['id'] ?? null, 'transferred' => []];
+        if (!is_array($dutyTransfers)) {
+            throw new HttpError(422, 'Choose replacement teacher(s) for this teacher’s active duties before deactivating the account.');
+        }
+
+        $replacements = [
+            'subject_assignments' => $counts['subject_assignments']
+                ? $this->positiveId($dutyTransfers['subject_teacher_id'] ?? null, 'Subject assignment replacement') : null,
+            'homeroom_assignments' => $counts['homeroom_assignments']
+                ? $this->positiveId($dutyTransfers['homeroom_teacher_id'] ?? null, 'HRT replacement') : null,
+            'subject_leads' => $counts['subject_leads']
+                ? $this->positiveId($dutyTransfers['subject_lead_teacher_id'] ?? null, 'Subject-lead replacement') : null,
+        ];
+        $replacementIds = array_values(array_unique(array_filter($replacements, static fn(?int $id): bool => $id !== null)));
+        if (in_array($teacherId, $replacementIds, true)) {
+            throw new HttpError(422, 'A teacher cannot be selected as their own replacement.');
+        }
+        sort($replacementIds, SORT_NUMERIC);
+        $lockTeacher = $this->db->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher' AND is_active = 1 FOR UPDATE");
+        foreach ($replacementIds as $replacementId) {
+            $lockTeacher->execute([$replacementId]);
+            if (!$lockTeacher->fetchColumn()) throw new HttpError(422, 'Each replacement must be an active teacher.');
+        }
+
+        $yearId = (int)$snapshot['academic_year']['id'];
+        $subjectRows = $snapshot['subject_assignments'];
+        $homeroomRows = $snapshot['homeroom_assignments'];
+        $temporaryCoverages = $snapshot['temporary_homeroom_coverages'];
+        $leadRows = $snapshot['subject_leads'];
+        if ($subjectRows) {
+            $lock = $this->db->prepare('SELECT id FROM teacher_assignments WHERE offering_id = ? AND teacher_id = ? AND is_active = 1 FOR UPDATE');
+            foreach ($subjectRows as $row) {
+                $lock->execute([$row['offering_id'], $teacherId]);
+                if (!$lock->fetchColumn()) throw new HttpError(409, 'Subject assignments changed during the transfer. Reload and retry.');
+            }
+        }
+        if ($homeroomRows) {
+            $homeroomLock = $this->db->prepare(
+                'SELECT section_id FROM homeroom_assignments WHERE academic_year_id = ? AND teacher_id = ? AND is_active = 1 FOR UPDATE'
+            );
+            $homeroomLock->execute([$yearId, $teacherId]);
+            if (count($homeroomLock->fetchAll(PDO::FETCH_COLUMN)) !== count($homeroomRows)) {
+                throw new HttpError(409, 'HRT assignments changed during the transfer. Reload and retry.');
+            }
+            $targetSections = $this->db->prepare(
+                'SELECT section_id FROM homeroom_assignments WHERE academic_year_id = ? AND teacher_id = ? AND is_active = 1 FOR UPDATE'
+            );
+            $targetSections->execute([$yearId, $replacements['homeroom_assignments']]);
+            $outgoingSections = array_map(static fn(array $row): int => (int)$row['section_id'], $homeroomRows);
+            foreach ($targetSections->fetchAll(PDO::FETCH_COLUMN) as $sectionId) {
+                if (!in_array((int)$sectionId, $outgoingSections, true)) {
+                    throw new HttpError(409, 'The selected HRT replacement already has another active HRT assignment. Choose a teacher without an HRT conflict.');
+                }
+            }
+        }
+        foreach ($temporaryCoverages as $coverage) {
+            $regularId = (int)$coverage['regular_teacher_id'];
+            $coverId = (int)$coverage['covering_teacher_id'];
+            if (($regularId === $teacherId && (int)$replacements['homeroom_assignments'] === $coverId)
+                || ($coverId === $teacherId && (int)$replacements['homeroom_assignments'] === $regularId)) {
+                throw new HttpError(409, 'The replacement cannot already be the other teacher in a temporary HRT coverage. Choose another teacher or cancel that coverage first.');
+            }
+        }
+
+        $transferred = ['subject_assignments' => 0, 'homeroom_assignments' => 0, 'subject_leads' => 0];
+        foreach ($subjectRows as $row) {
+            $this->writeTeacherAssignment($actor, (int)$row['offering_id'], (int)$replacements['subject_assignments'], true);
+            $transferred['subject_assignments']++;
+        }
+        foreach ($homeroomRows as $row) {
+            $sectionId = (int)$row['section_id'];
+            $replacementId = (int)$replacements['homeroom_assignments'];
+            $this->db->prepare(
+                'UPDATE homeroom_assignments SET is_active = 0, ends_on = CURDATE()
+                 WHERE academic_year_id = ? AND section_id = ? AND teacher_id = ? AND is_active = 1'
+            )->execute([$yearId, $sectionId, $teacherId]);
+            $existingReplacement = $this->db->prepare(
+                'SELECT id FROM homeroom_assignments WHERE academic_year_id = ? AND section_id = ? AND teacher_id = ? FOR UPDATE'
+            );
+            $existingReplacement->execute([$yearId, $sectionId, $replacementId]);
+            $assignmentId = $existingReplacement->fetchColumn();
+            if ($assignmentId !== false) {
+                $this->db->prepare(
+                    'UPDATE homeroom_assignments SET is_active = 1, starts_on = CURDATE(), ends_on = NULL WHERE id = ?'
+                )->execute([$assignmentId]);
+            } else {
+                $this->db->prepare(
+                    'INSERT INTO homeroom_assignments (academic_year_id, section_id, teacher_id, is_active, starts_on)
+                     VALUES (?, ?, ?, 1, CURDATE())'
+                )->execute([$yearId, $sectionId, $replacementId]);
+                $assignmentId = $this->db->lastInsertId();
+            }
+            $this->writeAudit($actor, 'homeroom_assignment_transferred', 'homeroom_assignment', (string)$assignmentId, [
+                'before' => ['teacher_id' => $teacherId],
+                'after' => ['teacher_id' => $replacementId, 'section_id' => $sectionId, 'academic_year_id' => $yearId],
+            ]);
+            $transferred['homeroom_assignments']++;
+        }
+        foreach ($temporaryCoverages as $coverage) {
+            $replacementId = (int)$replacements['homeroom_assignments'];
+            $updateCoverage = $this->db->prepare(
+                'UPDATE temporary_homeroom_coverages
+                 SET regular_teacher_id = CASE WHEN regular_teacher_id = ? THEN ? ELSE regular_teacher_id END,
+                     covering_teacher_id = CASE WHEN covering_teacher_id = ? THEN ? ELSE covering_teacher_id END
+                 WHERE id = ? AND cancelled_at IS NULL'
+            );
+            $updateCoverage->execute([
+                $teacherId, $replacementId, $teacherId, $replacementId, $coverage['id'],
+            ]);
+            if ($updateCoverage->rowCount() !== 1) {
+                throw new HttpError(409, 'Temporary HRT coverage changed during the transfer. Reload and retry.');
+            }
+            $this->writeAudit($actor, 'temporary_homeroom_coverage_transferred', 'temporary_homeroom_coverage',
+                (string)$coverage['id'], [
+                    'before' => [
+                        'regular_teacher_id' => (int)$coverage['regular_teacher_id'],
+                        'covering_teacher_id' => (int)$coverage['covering_teacher_id'],
+                    ],
+                    'after' => [
+                        'regular_teacher_id' => (int)$coverage['regular_teacher_id'] === $teacherId
+                            ? $replacementId : (int)$coverage['regular_teacher_id'],
+                        'covering_teacher_id' => (int)$coverage['covering_teacher_id'] === $teacherId
+                            ? $replacementId : (int)$coverage['covering_teacher_id'],
+                    ],
+                ]);
+            $transferred['homeroom_assignments']++;
+        }
+        foreach ($leadRows as $row) {
+            $replacementId = (int)$replacements['subject_leads'];
+            $this->db->prepare(
+                'UPDATE result_sets result
+                 JOIN subject_offerings offering ON offering.id = result.offering_id
+                 JOIN sections section ON section.id = offering.section_id
+                 SET result.team_review_bypassed_at = COALESCE(result.team_review_bypassed_at, UTC_TIMESTAMP()),
+                     result.team_review_bypassed_by = COALESCE(result.team_review_bypassed_by, ?)
+                 WHERE result.academic_year_id = ? AND result.teacher_id = ?
+                   AND section.class_id = ? AND offering.subject_id = ?
+                   AND result.status = "submitted" AND result.team_approved_at IS NULL'
+            )->execute([$teacherId, $yearId, $teacherId, $row['class_id'], $row['subject_id']]);
+            $updateLead = $this->db->prepare(
+                'UPDATE teacher_subject_leads
+                 SET lead_teacher_id = ?, starts_on = CURDATE(), ends_on = NULL, updated_by = ?
+                 WHERE academic_year_id = ? AND class_id = ? AND subject_id = ? AND lead_teacher_id = ? AND is_active = 1'
+            );
+            $updateLead->execute([$replacementId, $actor['id'], $yearId, $row['class_id'], $row['subject_id'], $teacherId]);
+            if ($updateLead->rowCount() !== 1) {
+                throw new HttpError(409, 'Subject-lead assignment could not be transferred. Reload and retry.');
+            }
+            $this->db->prepare(
+                'UPDATE result_sets result
+                 JOIN subject_offerings offering ON offering.id = result.offering_id
+                 JOIN sections section ON section.id = offering.section_id
+                 SET result.team_approved_at = NULL, result.team_approved_by = NULL
+                 WHERE result.academic_year_id = ? AND section.class_id = ? AND offering.subject_id = ?
+                   AND result.status = "submitted" AND result.team_approved_at IS NOT NULL'
+            )->execute([$yearId, $row['class_id'], $row['subject_id']]);
+            $this->writeAudit($actor, 'subject_team_lead_transferred', 'teacher_subject_lead',
+                $yearId . ':' . $row['class_id'] . ':' . $row['subject_id'], [
+                    'before' => ['lead_teacher_id' => $teacherId],
+                    'after' => ['lead_teacher_id' => $replacementId],
+                ]);
+            $transferred['subject_leads']++;
+        }
+        return [
+            'academic_year_id' => $yearId,
+            'transferred' => $transferred,
+            'replacements' => $replacements,
+        ];
     }
 
     private function saveWorkspaceGrants(int $id, string $primary, array $body): void
@@ -2563,6 +3471,200 @@ final class ApiController
         $this->db->prepare('DELETE FROM user_workspace_roles WHERE user_id=?')->execute([$id]);
         $insert = $this->db->prepare('INSERT INTO user_workspace_roles (user_id,role) VALUES (?,?)');
         foreach (array_unique($roles) as $role) if ($role !== $primary) $insert->execute([$id, $role]);
+    }
+
+    private function saveSubjectLead(array $actor, array $body): void
+    {
+        $year = $this->activeYear();
+        if (!$year) throw new HttpError(409, 'Set an active academic year before assigning subject leads.');
+        $yearId = (int)$year['id'];
+        $classId = $this->positiveId($body['class_id'] ?? null, 'Class');
+        $subjectId = $this->positiveId($body['subject_id'] ?? null, 'Subject');
+        $active = array_key_exists('is_active', $body)
+            ? $this->booleanValue($body['is_active'], 'Assignment status')
+            : true;
+        $leadId = $active ? $this->positiveId($body['lead_teacher_id'] ?? null, 'Lead teacher') : null;
+
+        $this->db->beginTransaction();
+        try {
+            $yearLock = $this->db->prepare('SELECT id FROM academic_years WHERE id = ? AND status = "active" FOR UPDATE');
+            $yearLock->execute([$yearId]);
+            if (!$yearLock->fetch()) throw new HttpError(409, 'The active academic year changed. Reload the page and try again.');
+
+            if ($active) {
+                $teacher = $this->db->prepare("SELECT id FROM users WHERE id = ? AND role = 'teacher' AND is_active = 1 FOR UPDATE");
+                $teacher->execute([$leadId]);
+                if (!$teacher->fetch()) throw new HttpError(422, 'Select an active teacher as the subject lead.');
+                $offering = $this->db->prepare(
+                    'SELECT 1 FROM subject_offerings so
+                     JOIN sections sec ON sec.id = so.section_id AND sec.class_id = ?
+                     JOIN classes c ON c.id = sec.class_id AND c.is_active = 1
+                     JOIN subjects sub ON sub.id = so.subject_id AND sub.is_active = 1
+                     WHERE so.academic_year_id = ? AND so.subject_id = ?
+                       AND so.is_active = 1 AND sec.is_active = 1 LIMIT 1'
+                );
+                $offering->execute([$classId, $yearId, $subjectId]);
+                if (!$offering->fetch()) throw new HttpError(422, 'Choose a subject offered in an active section of this class for the current academic year.');
+            }
+
+            $beforeQuery = $this->db->prepare(
+                'SELECT lead_teacher_id, is_active FROM teacher_subject_leads
+                 WHERE academic_year_id = ? AND class_id = ? AND subject_id = ? FOR UPDATE'
+            );
+            $beforeQuery->execute([$yearId, $classId, $subjectId]);
+            $before = $beforeQuery->fetch() ?: null;
+            $changed = $active
+                ? !$before || !(int)$before['is_active'] || (int)$before['lead_teacher_id'] !== $leadId
+                : $before && (int)$before['is_active'] === 1;
+
+            if ($active) {
+                if ($before) {
+                    $save = $this->db->prepare(
+                        'UPDATE teacher_subject_leads
+                         SET starts_on = IF(is_active = 0 OR lead_teacher_id <> ?, CURDATE(), starts_on), ends_on = NULL,
+                             lead_teacher_id = ?, is_active = 1, updated_by = ?
+                         WHERE academic_year_id = ? AND class_id = ? AND subject_id = ?'
+                    );
+                    $save->execute([$leadId, $leadId, $actor['id'], $yearId, $classId, $subjectId]);
+                } else {
+                    $save = $this->db->prepare(
+                        'INSERT INTO teacher_subject_leads
+                            (academic_year_id, class_id, subject_id, lead_teacher_id, is_active, starts_on, assigned_by, updated_by)
+                         VALUES (?, ?, ?, ?, 1, CURDATE(), ?, ?)'
+                    );
+                    $save->execute([$yearId, $classId, $subjectId, $leadId, $actor['id'], $actor['id']]);
+                }
+            } elseif ($before && (int)$before['is_active'] === 1) {
+                $this->db->prepare(
+                    'UPDATE teacher_subject_leads SET is_active = 0, ends_on = CURDATE(), updated_by = ?
+                     WHERE academic_year_id = ? AND class_id = ? AND subject_id = ?'
+                )->execute([$actor['id'], $yearId, $classId, $subjectId]);
+            }
+
+            if ($changed) {
+                if ($before && (int)$before['is_active'] === 1
+                    && (!$active || (int)$before['lead_teacher_id'] !== $leadId)) {
+                    $this->db->prepare(
+                        'UPDATE result_sets result
+                         JOIN subject_offerings offering ON offering.id = result.offering_id
+                         JOIN sections section ON section.id = offering.section_id
+                         SET result.team_approved_at = NULL, result.team_approved_by = NULL
+                         WHERE result.academic_year_id = ? AND section.class_id = ?
+                           AND offering.subject_id = ? AND result.status = "submitted"
+                           AND result.team_approved_at IS NOT NULL'
+                    )->execute([$yearId, $classId, $subjectId]);
+                }
+                $this->writeAudit($actor, $active ? 'subject_team_lead_assigned' : 'subject_team_lead_removed',
+                    'teacher_subject_lead', $yearId . ':' . $classId . ':' . $subjectId, [
+                        'before' => $before,
+                        'after' => ['academic_year_id' => $yearId, 'class_id' => $classId, 'subject_id' => $subjectId,
+                            'lead_teacher_id' => $leadId, 'is_active' => $active],
+                    ]);
+            }
+            $this->db->commit();
+            Http::json(['success' => true], $active ? ($changed ? 201 : 200) : 200);
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
+    }
+
+    private function saveTemporaryHomeroomCoverage(array $actor, array $body): void
+    {
+        if (isset($body['cancel_id'])) {
+            $coverageId = $this->positiveId($body['cancel_id'], 'Temporary coverage');
+            $this->db->beginTransaction();
+            try {
+                $query = $this->db->prepare(
+                    'SELECT academic_year_id, section_id, covering_teacher_id, starts_on, ends_on
+                     FROM temporary_homeroom_coverages WHERE id = ? AND cancelled_at IS NULL FOR UPDATE'
+                );
+                $query->execute([$coverageId]);
+                $coverage = $query->fetch();
+                if (!$coverage) throw new HttpError(404, 'Temporary coverage was not found or was already cancelled.');
+                $this->db->prepare(
+                    'UPDATE temporary_homeroom_coverages SET cancelled_by = ?, cancelled_at = UTC_TIMESTAMP()
+                     WHERE id = ?'
+                )->execute([$actor['id'], $coverageId]);
+                $this->writeAudit($actor, 'temporary_homeroom_coverage_cancelled', 'temporary_homeroom_coverage', (string)$coverageId, [
+                    'before' => $coverage, 'after' => ['cancelled' => true],
+                ]);
+                $this->db->commit();
+                Http::json(['success' => true]);
+            } catch (Throwable $error) {
+                if ($this->db->inTransaction()) $this->db->rollBack();
+                throw $error;
+            }
+        }
+
+        $yearId = $this->positiveId($body['academic_year_id'] ?? $this->activeYear()['id'] ?? null, 'Academic year');
+        $sectionId = $this->positiveId($body['section_id'] ?? null, 'Section');
+        $coveringTeacherId = $this->positiveId($body['covering_teacher_id'] ?? null, 'Covering teacher');
+        $startsOn = $this->nullableDate($body['starts_on'] ?? null);
+        $endsOn = $this->nullableDate($body['ends_on'] ?? null);
+        $reason = $this->nullableString($body['reason'] ?? null, 500);
+        if ($startsOn === null || $endsOn === null || $startsOn > $endsOn || $reason === null) {
+            throw new HttpError(422, 'Provide a valid date range and a reason for temporary HRT coverage.');
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $yearQuery = $this->db->prepare(
+                'SELECT id, starts_on, ends_on FROM academic_years WHERE id = ? AND status = "active" FOR UPDATE'
+            );
+            $yearQuery->execute([$yearId]);
+            $year = $yearQuery->fetch();
+            if (!$year) throw new HttpError(409, 'Temporary HRT coverage can only be scheduled in the active academic year.');
+            if (($year['starts_on'] !== null && $startsOn < $year['starts_on'])
+                || ($year['ends_on'] !== null && $endsOn > $year['ends_on'])) {
+                throw new HttpError(422, 'The coverage dates must fall within the academic year.');
+            }
+            $sectionQuery = $this->db->prepare(
+                'SELECT ha.teacher_id, regular.display_name
+                 FROM homeroom_assignments ha
+                 JOIN users regular ON regular.id = ha.teacher_id AND regular.role = "teacher" AND regular.is_active = 1
+                 JOIN sections sec ON sec.id = ha.section_id AND sec.is_active = 1
+                 WHERE ha.academic_year_id = ? AND ha.section_id = ? AND ha.is_active = 1
+                 FOR UPDATE'
+            );
+            $sectionQuery->execute([$yearId, $sectionId]);
+            $regular = $sectionQuery->fetch();
+            if (!$regular) throw new HttpError(422, 'Choose a section with an active regular HRT assignment.');
+            if ((int)$regular['teacher_id'] === $coveringTeacherId) {
+                throw new HttpError(422, 'The regular HRT cannot be selected as their own temporary cover.');
+            }
+            $coverTeacher = $this->db->prepare(
+                "SELECT id FROM users WHERE id = ? AND role = 'teacher' AND is_active = 1 FOR UPDATE"
+            );
+            $coverTeacher->execute([$coveringTeacherId]);
+            if (!$coverTeacher->fetchColumn()) throw new HttpError(422, 'Select an active teacher as the temporary cover.');
+            $overlap = $this->db->prepare(
+                'SELECT id FROM temporary_homeroom_coverages
+                 WHERE academic_year_id = ? AND section_id = ? AND cancelled_at IS NULL
+                   AND starts_on <= ? AND ends_on >= ? LIMIT 1 FOR UPDATE'
+            );
+            $overlap->execute([$yearId, $sectionId, $endsOn, $startsOn]);
+            if ($overlap->fetchColumn()) {
+                throw new HttpError(409, 'Another temporary HRT cover overlaps these dates for this section.');
+            }
+            $insert = $this->db->prepare(
+                'INSERT INTO temporary_homeroom_coverages
+                    (academic_year_id, section_id, regular_teacher_id, covering_teacher_id, starts_on, ends_on, reason, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $insert->execute([$yearId, $sectionId, $regular['teacher_id'], $coveringTeacherId, $startsOn, $endsOn, $reason, $actor['id']]);
+            $coverageId = (int)$this->db->lastInsertId();
+            $this->writeAudit($actor, 'temporary_homeroom_coverage_created', 'temporary_homeroom_coverage', (string)$coverageId, [
+                'academic_year_id' => $yearId, 'section_id' => $sectionId,
+                'regular_teacher_id' => (int)$regular['teacher_id'], 'covering_teacher_id' => $coveringTeacherId,
+                'starts_on' => $startsOn, 'ends_on' => $endsOn, 'reason' => $reason,
+            ]);
+            $this->db->commit();
+            Http::json(['success' => true, 'id' => $coverageId], 201);
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
     }
 
     private function saveAssignment(array $actor, array $body): void
@@ -3793,7 +4895,25 @@ final class ApiController
             $revisionId = (int)$revisionQuery->fetchColumn();
             $this->validateCompleteRevision($result, $assessment, $revisionId);
             $this->db->prepare('UPDATE result_revisions SET is_submitted = 1 WHERE id = ?')->execute([$revisionId]);
-            $this->db->prepare('UPDATE result_sets SET status = "submitted", submitted_at = UTC_TIMESTAMP() WHERE id = ?')->execute([$resultId]);
+            $leadAssignment = $this->db->prepare(
+                'SELECT 1 FROM teacher_subject_leads
+                 WHERE academic_year_id = ? AND class_id = ? AND subject_id = ?
+                   AND lead_teacher_id = ? AND is_active = 1 LIMIT 1'
+            );
+            $leadAssignment->execute([
+                $result['offering_year'], $result['class_id'], $result['subject_id'], $actor['id'],
+            ]);
+            $leadSubmitsOwnMarks = (bool)$leadAssignment->fetchColumn();
+            $this->db->prepare(
+                'UPDATE result_sets SET status = "submitted", submitted_at = UTC_TIMESTAMP(),
+                    team_approved_at = NULL, team_approved_by = NULL,
+                    team_review_bypassed_at = CASE WHEN ? = 1 THEN UTC_TIMESTAMP() ELSE NULL END,
+                    team_review_bypassed_by = CASE WHEN ? = 1 THEN ? ELSE NULL END
+                 WHERE id = ?'
+            )->execute([
+                $leadSubmitsOwnMarks ? 1 : 0, $leadSubmitsOwnMarks ? 1 : 0,
+                $leadSubmitsOwnMarks ? $actor['id'] : null, $resultId,
+            ]);
             $this->writeAudit($actor, 'marks_submitted', 'result_set', (string)$resultId);
             $this->db->commit();
             Http::json(['success' => true]);
@@ -3819,11 +4939,11 @@ final class ApiController
         $query->execute([$resultId]);
         $current = (int)($query->fetchColumn() ?: 0);
         if ($expected !== $current && !$approvalRetry) {
-            throw new HttpError(409, 'Another administrator reviewed this result. Your changes were not saved. Reload the latest result before reviewing it again.');
+            throw new HttpError(409, 'Another reviewer changed this result. Your changes were not saved. Reload the latest result before reviewing it again.');
         }
     }
 
-    private function reviewResult(array $actor, int $resultId, array $body): void
+    private function reviewResult(array $actor, int $resultId, array $body, bool $teamLeadReview = false): void
     {
         $action = $body['action'] ?? '';
         if (!in_array($action, ['approve', 'return', 'edit'], true)) throw new HttpError(422, 'Review action is invalid.');
@@ -3847,12 +4967,81 @@ final class ApiController
             $result = $query->fetch();
             if (!$result) throw new HttpError(404, 'Result set was not found.');
             $this->requireAvailableAssessment((int)$result['assessment_id'], $this->subjectGradingForOffering((int)$result['offering_id'])['mode'] === 'grade');
+            $activeYearId = (int)($this->activeYear()['id'] ?? 0);
+            if ($teamLeadReview) {
+                if (!in_array($action, ['approve', 'return'], true)) {
+                    throw new HttpError(403, 'Team leads may only approve or return a submitted result.');
+                }
+                if ($result['status'] !== 'submitted' || $result['team_approved_at'] !== null
+                    || $result['team_review_bypassed_at'] !== null) {
+                    throw new HttpError(409, 'This result is no longer waiting for team-lead review.');
+                }
+                if ((int)$result['academic_year_id'] !== $activeYearId
+                    || (int)$result['teacher_id'] === (int)$actor['id']) {
+                    throw new HttpError(403, 'Team leads can only review another teacher’s submission in the active academic year.');
+                }
+                $teamAssignment = $this->db->prepare(
+                    'SELECT 1 FROM teacher_subject_leads
+                     WHERE academic_year_id = ? AND class_id = ? AND subject_id = ?
+                       AND lead_teacher_id = ? AND is_active = 1 FOR UPDATE'
+                );
+                $teamAssignment->execute([$result['academic_year_id'], $result['class_id'], $result['subject_id'], $actor['id']]);
+                if (!$teamAssignment->fetchColumn()) {
+                    throw new HttpError(403, 'You are not the active lead for this class and subject.');
+                }
+            } elseif (in_array($actor['role'], ['admin', 'super_admin'], true)
+                && (int)$result['academic_year_id'] === $activeYearId
+                && $result['status'] === 'submitted') {
+                $selfLead = $this->db->prepare(
+                    'SELECT 1 FROM teacher_subject_leads
+                     WHERE academic_year_id = ? AND class_id = ? AND subject_id = ?
+                       AND lead_teacher_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE'
+                );
+                $selfLead->execute([$result['academic_year_id'], $result['class_id'], $result['subject_id'], $result['teacher_id']]);
+                if ($result['team_approved_at'] === null
+                    && $result['team_review_bypassed_at'] === null
+                    && !$selfLead->fetchColumn()) {
+                    throw new HttpError(409, 'This result must be approved by its assigned subject lead before Admin review.');
+                }
+            }
             if ($actor['role'] === 'admin'
                 && (int)$result['academic_year_id'] !== (int)($this->activeYear()['id'] ?? 0)) {
                 throw new HttpError(403, 'Only Super Admin may change historical results.');
             }
             $this->requireExpectedRevision($body, (int)$result['current_revision']);
             $this->requireExpectedReviewEvent($body, $resultId, $action === 'approve' && $result['status'] === 'approved');
+            if ($teamLeadReview && $action === 'approve') {
+                if ($this->unresolvedAttendanceRows($resultId, $this->currentRevisionId($resultId, (int)$result['current_revision'])) !== []) {
+                    throw new HttpError(409, 'Resolve attendance exceptions through an administrator before team approval.');
+                }
+                $revisionId = $this->currentRevisionId($resultId, (int)$result['current_revision']);
+                $pendingCases = $this->db->prepare(
+                    'SELECT COUNT(*) FROM exam_attendance_cases
+                     WHERE result_set_id = ? AND revision_id = ? AND status = "pending"'
+                );
+                $pendingCases->execute([$resultId, $revisionId]);
+                if ((int)$pendingCases->fetchColumn() > 0) {
+                    throw new HttpError(409, 'Resolve pending attendance cases through an administrator before team approval.');
+                }
+                $assessment = [
+                    'id' => (int)$result['assessment_id'],
+                    'structure_version_id' => (int)$result['structure_version_id'],
+                    'teacher_comments' => (int)$result['teacher_comments'] === 1,
+                ];
+                $this->validateCompleteRevision($result + ['preserve_roster' => true], $assessment, $revisionId);
+                $teamApproval = $this->db->prepare(
+                    'UPDATE result_sets SET team_approved_at = UTC_TIMESTAMP(), team_approved_by = ?
+                     WHERE id = ? AND status = "submitted" AND team_approved_at IS NULL'
+                );
+                $teamApproval->execute([$actor['id'], $resultId]);
+                if ($teamApproval->rowCount() !== 1) throw new HttpError(409, 'Another reviewer changed this result. Reload the review queue.');
+                $this->writeApproval($resultId, $revisionId, $actor, 'team_approved', $note);
+                $this->writeAudit($actor, 'team_result_approved', 'result_set', (string)$resultId, [
+                    'revision_id' => $revisionId, 'stage' => 'team',
+                ]);
+                $this->db->commit();
+                Http::json(['success' => true, 'action' => 'team_approved']);
+            }
             if ($action === 'approve' && $result['status'] === 'approved') {
                 if ($this->unresolvedAttendanceRows($resultId, $this->currentRevisionId($resultId, (int)$result['current_revision'])) !== []) {
                     throw new HttpError(409, 'Resolve all attendance exceptions before approving this result.');
@@ -3890,7 +5079,10 @@ final class ApiController
                     $this->db->prepare('UPDATE result_sets SET status = "approved", approved_at = UTC_TIMESTAMP(), approved_by = ?, review_note = ? WHERE id = ?')->execute([$actor['id'], $note, $resultId]);
                     $this->writeApproval($resultId, $revisionId, $actor, 'approved', $note);
                 } else {
-                    $this->db->prepare('UPDATE result_sets SET status = "submitted", approved_at = NULL, approved_by = NULL WHERE id = ?')->execute([$resultId]);
+                    $this->db->prepare(
+                        'UPDATE result_sets SET status = "submitted", approved_at = NULL, approved_by = NULL,
+                            team_approved_at = NULL, team_approved_by = NULL WHERE id = ?'
+                    )->execute([$resultId]);
                     $this->writeApproval($resultId, $revisionId, $actor, 'returned', 'Admin edited marks; approval is required again.');
                 }
                 $this->db->prepare('UPDATE exam_attendance_cases SET revision_id = ? WHERE result_set_id = ? AND status = "pending"')
@@ -3902,9 +5094,12 @@ final class ApiController
                 $this->recalculateDependentResults($actor, (int)$result['assessment_id'], (int)$result['offering_id']);
             } elseif ($action === 'return') {
                 if ($note === null) throw new HttpError(422, 'A reason is required when returning marks to a teacher.');
-                $this->db->prepare('UPDATE result_sets SET status = "returned", approved_at = NULL, approved_by = NULL, review_note = ? WHERE id = ?')->execute([$note, $resultId]);
+                $this->db->prepare(
+                    'UPDATE result_sets SET status = "returned", approved_at = NULL, approved_by = NULL,
+                        team_approved_at = NULL, team_approved_by = NULL, review_note = ? WHERE id = ?'
+                )->execute([$note, $resultId]);
                 $this->writeApproval($resultId, $revisionId, $actor, 'returned', $note);
-                $this->writeAudit($actor, 'result_returned_to_teacher', 'result_set', (string)$resultId, [
+                $this->writeAudit($actor, $teamLeadReview ? 'team_result_returned_to_teacher' : 'result_returned_to_teacher', 'result_set', (string)$resultId, [
                     'before' => ['status' => $result['status'], 'revision_id' => $revisionId],
                     'after' => ['status' => 'returned', 'revision_id' => $revisionId], 'note' => $note,
                 ]);
@@ -4431,10 +5626,31 @@ final class ApiController
         return $year;
     }
 
+    private function teamReviewDueAt(string $submittedAt): string
+    {
+        $schoolTimeZone = new DateTimeZone('Asia/Karachi');
+        $due = (new DateTimeImmutable($submittedAt, new DateTimeZone('UTC')))->setTimezone($schoolTimeZone);
+        $businessDays = 0;
+        while ($businessDays < 2) {
+            $due = $due->modify('+1 day');
+            if ((int)$due->format('N') < 6) $businessDays++;
+        }
+        return $due->format(DateTimeInterface::ATOM);
+    }
+
     private function requireHomeroom(array $user, int $sectionId, int $yearId): void
     {
-        $query = $this->db->prepare('SELECT id FROM homeroom_assignments WHERE teacher_id = ? AND section_id = ? AND academic_year_id = ? AND is_active = 1');
-        $query->execute([$user['id'], $sectionId, $yearId]);
+        $query = $this->db->prepare(
+            'SELECT id FROM homeroom_assignments
+             WHERE teacher_id = ? AND section_id = ? AND academic_year_id = ? AND is_active = 1
+             UNION
+             SELECT id FROM temporary_homeroom_coverages
+             WHERE covering_teacher_id = ? AND section_id = ? AND academic_year_id = ?
+               AND cancelled_at IS NULL AND starts_on <= CURDATE() AND ends_on >= CURDATE()
+               AND EXISTS (SELECT 1 FROM academic_years WHERE id = temporary_homeroom_coverages.academic_year_id AND status = "active")
+             LIMIT 1'
+        );
+        $query->execute([$user['id'], $sectionId, $yearId, $user['id'], $sectionId, $yearId]);
         if (!$query->fetch()) throw new HttpError(403, 'Only the HRT assigned to this section can edit assessment attendance.');
     }
 
@@ -4450,9 +5666,18 @@ final class ApiController
              JOIN subject_offerings so ON so.id = ta.offering_id
              WHERE ta.teacher_id = ? AND so.section_id = ? AND so.academic_year_id = ?
                ' . $assignmentActiveFilter . '
+             UNION
+             SELECT 1 FROM temporary_homeroom_coverages coverage
+             WHERE coverage.covering_teacher_id = ? AND coverage.section_id = ? AND coverage.academic_year_id = ?
+               AND ? = 0 AND coverage.cancelled_at IS NULL
+               AND coverage.starts_on <= CURDATE() AND coverage.ends_on >= CURDATE()
+               AND EXISTS (SELECT 1 FROM academic_years WHERE id = coverage.academic_year_id AND status = "active")
              LIMIT 1'
         );
-        $query->execute([$user['id'], $sectionId, $yearId, $user['id'], $sectionId, $yearId]);
+        $query->execute([
+            $user['id'], $sectionId, $yearId, $user['id'], $sectionId, $yearId,
+            $user['id'], $sectionId, $yearId, $historical ? 1 : 0,
+        ]);
         if (!$query->fetch()) throw new HttpError(403, 'Attendance is available only for a section assigned to this teacher.');
     }
 
@@ -4497,11 +5722,18 @@ final class ApiController
                     'section_id' => (int)$sectionId,
                 ]);
                 $status = $this->studentStatus($row['status'] ?? 'active');
-                $phone = $this->nullableString($row['phone'] ?? null, 40);
+                $fatherStatus = $this->validateParentStatus($row['father_status'] ?? 'alive');
+                $motherStatus = $this->validateParentStatus($row['mother_status'] ?? 'alive');
+                $phone = $this->profilePhone($row['phone'] ?? null);
                 $guardianName = $this->nullableString($row['guardian_name'] ?? null, 180);
-                $guardianPhone = $this->nullableString($row['guardian_phone'] ?? null, 40);
+                $guardianPhone = $this->profilePhone($row['guardian_phone'] ?? null);
+                $guardianRelationship = $this->nullableString($row['guardian_relationship'] ?? null, 80);
+                $guardianCourtOrder = $this->nullableString($row['guardian_court_order'] ?? null, 255);
                 $dateOfBirth = $this->nullableDate($row['date_of_birth'] ?? null);
                 $gender = $this->nullableString($row['gender'] ?? null, 30);
+                if ($gender !== null && !in_array($gender, ['Male', 'Female'], true)) {
+                    throw new HttpError(422, 'Gender must be Male or Female.');
+                }
                 $startsOn = $this->nullableDate($row['starts_on'] ?? null);
                 $endsOn = $status === 'sor'
                     ? ($this->nullableDate($row['ends_on'] ?? null) ?? date('Y-m-d'))
@@ -4509,16 +5741,31 @@ final class ApiController
 
                 // Family fields
                 $fatherName = $this->nullableString($row['father_name'] ?? null, 180);
-                $fatherPhone = $this->nullableString($row['father_phone'] ?? null, 40);
+                $fatherCnic = $this->profileCnic($row['father_cnic'] ?? null);
+                $fatherPhone = $this->profilePhone($row['father_phone'] ?? null);
                 $fatherOccupation = $this->nullableString($row['father_occupation'] ?? null, 150);
-                $fatherEmail = $this->nullableString($row['father_email'] ?? null, 254);
+                $fatherEmail = $this->profileEmail($row['father_email'] ?? null);
                 $motherName = $this->nullableString($row['mother_name'] ?? null, 180);
-                $motherPhone = $this->nullableString($row['mother_phone'] ?? null, 40);
+                $motherCnic = $this->profileCnic($row['mother_cnic'] ?? null);
+                $motherPhone = $this->profilePhone($row['mother_phone'] ?? null);
                 $motherOccupation = $this->nullableString($row['mother_occupation'] ?? null, 150);
-                $motherEmail = $this->nullableString($row['mother_email'] ?? null, 254);
-                $emergencyName = $this->nullableString($row['emergency_name'] ?? null, 180);
-                $emergencyRelationship = $this->nullableString($row['emergency_relationship'] ?? null, 80);
-                $emergencyPhone = $this->nullableString($row['emergency_phone'] ?? null, 40);
+                $motherEmail = $this->profileEmail($row['mother_email'] ?? null);
+                $emergencyName = $this->nullableString($row['emergency_name_1'] ?? null, 180);
+                $emergencyCnic = $this->profileCnic($row['emergency_cnic_1'] ?? null);
+                $emergencyRelationship = $this->nullableString($row['emergency_relationship_1'] ?? null, 80);
+                $emergencyPhone = $this->profilePhone($row['emergency_phone_1'] ?? null);
+                $guardianCnic = $this->profileCnic($row['guardian_cnic'] ?? null);
+                if ($emergencyName === null || $emergencyRelationship === null || $emergencyPhone === null) {
+                    throw new HttpError(422, 'Emergency contact name, relationship, and phone are required.');
+                }
+                if (($fatherStatus === 'alive' && ($fatherName === null || $fatherPhone === null))
+                    || ($motherStatus === 'alive' && ($motherName === null || $motherPhone === null))) {
+                    throw new HttpError(422, 'Name and phone are required for each parent marked alive.');
+                }
+                if ($fatherStatus !== 'alive' && $motherStatus !== 'alive'
+                    && ($guardianName === null || $guardianPhone === null || $guardianRelationship === null)) {
+                    throw new HttpError(422, 'Guardian name, phone, and relationship are required when both parents are unavailable.');
+                }
                 $homeAddress = $this->nullableString($row['home_address'] ?? null, 300);
 
                 $admissionKey = mb_strtolower($admissionNumber);
@@ -4537,24 +5784,32 @@ final class ApiController
                     'phone' => $phone,
                     'guardian_name' => $guardianName,
                     'guardian_phone' => $guardianPhone,
+                    'guardian_relationship' => $guardianRelationship,
+                    'guardian_court_order' => $guardianCourtOrder,
                     'date_of_birth' => $dateOfBirth,
                     'gender' => $gender,
                     'section_id' => (int)$sectionId,
                     'status' => $status,
+                    'father_status' => $fatherStatus,
+                    'mother_status' => $motherStatus,
                     'starts_on' => $startsOn,
                     'ends_on' => $endsOn,
                     'father_name' => $fatherName,
+                    'father_cnic' => $fatherCnic,
                     'father_phone' => $fatherPhone,
                     'father_occupation' => $fatherOccupation,
                     'father_email' => $fatherEmail,
                     'mother_name' => $motherName,
+                    'mother_cnic' => $motherCnic,
                     'mother_phone' => $motherPhone,
                     'mother_occupation' => $motherOccupation,
                     'mother_email' => $motherEmail,
-                    'emergency_name' => $emergencyName,
-                    'emergency_relationship' => $emergencyRelationship,
-                    'emergency_phone' => $emergencyPhone,
+                    'emergency_name_1' => $emergencyName,
+                    'emergency_cnic_1' => $emergencyCnic,
+                    'emergency_relationship_1' => $emergencyRelationship,
+                    'emergency_phone_1' => $emergencyPhone,
                     'home_address' => $homeAddress,
+                    'guardian_cnic' => $guardianCnic,
                 ];
             } catch (HttpError $error) {
                 throw new HttpError($error->status, "Row $rowNumber: " . $error->getMessage());
@@ -4563,12 +5818,18 @@ final class ApiController
 
         $this->db->beginTransaction();
         try {
-            $insertStudent = $this->db->prepare('INSERT INTO students (admission_number, full_name, phone, date_of_birth, gender, guardian_name, guardian_phone) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $insertStudent = $this->db->prepare('INSERT INTO students
+                (admission_number, full_name, phone, date_of_birth, gender, father_status, mother_status, guardian_name, guardian_phone)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
             $insertAdmission = $this->db->prepare('INSERT INTO student_admission_number_history (admission_number, student_id) VALUES (?, ?)');
             $insertEnrollment = $this->db->prepare('INSERT INTO student_enrollments (student_id, academic_year_id, section_id, status, starts_on, ends_on) VALUES (?, ?, ?, ?, ?, ?)');
             $insertFamily = $this->db->prepare('
-                INSERT INTO student_family_profiles (student_id, father_name, father_phone, father_occupation, father_email, mother_name, mother_phone, mother_occupation, mother_email, emergency_name, emergency_relationship, emergency_phone, home_address)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO student_family_profiles
+                    (student_id, father_name, father_cnic, father_phone, father_occupation, father_email, mother_name,
+                     mother_cnic, mother_phone, mother_occupation, mother_email, emergency_name_1, emergency_cnic_1,
+                     emergency_relationship_1, emergency_phone_1, home_address, guardian_name, guardian_cnic,
+                     guardian_phone, guardian_relationship, guardian_court_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ');
             foreach ($normalized as $student) {
                 $insertStudent->execute([
@@ -4577,6 +5838,8 @@ final class ApiController
                     $student['phone'],
                     $student['date_of_birth'],
                     $student['gender'],
+                    $student['father_status'],
+                    $student['mother_status'],
                     $student['guardian_name'],
                     $student['guardian_phone'],
                 ]);
@@ -4593,17 +5856,25 @@ final class ApiController
                 $insertFamily->execute([
                     $studentId,
                     $student['father_name'],
+                    $student['father_cnic'],
                     $student['father_phone'],
                     $student['father_occupation'],
                     $student['father_email'],
                     $student['mother_name'],
+                    $student['mother_cnic'],
                     $student['mother_phone'],
                     $student['mother_occupation'],
                     $student['mother_email'],
-                    $student['emergency_name'],
-                    $student['emergency_relationship'],
-                    $student['emergency_phone'],
+                    $student['emergency_name_1'],
+                    $student['emergency_cnic_1'],
+                    $student['emergency_relationship_1'],
+                    $student['emergency_phone_1'],
                     $student['home_address'],
+                    $student['guardian_name'],
+                    $student['guardian_cnic'],
+                    $student['guardian_phone'],
+                    $student['guardian_relationship'],
+                    $student['guardian_court_order'],
                 ]);
                 $this->writeAudit($actor, 'student_created', 'student', (string)$studentId, [
                     'admission_number' => $student['admission_number'],
@@ -4631,6 +5902,9 @@ final class ApiController
         $number = trim((string)($body['admission_number'] ?? ''));
         $name = trim((string)($body['full_name'] ?? ''));
         if ($number === '' || mb_strlen($number) > 80 || $name === '' || mb_strlen($name) > 180) throw new HttpError(422, 'Admission number and student name are required and must fit the allowed lengths.');
+        if (!preg_match('/^BES-[0-9]{2}-[0-9]{4}$/D', $number)) {
+            throw new HttpError(422, 'Admission number must use BES-##-#### (for example, BES-24-0213).');
+        }
         $sectionId = $this->positiveId($body['section_id'] ?? null, 'Section');
         $section = $this->db->prepare(
             'SELECT sec.id FROM sections sec
@@ -4639,6 +5913,15 @@ final class ApiController
         );
         $section->execute([$sectionId]);
         if (!$section->fetch()) throw new HttpError(422, 'Select an active section in an active class.');
+    }
+
+    private function validateParentStatus(mixed $status): string
+    {
+        $status = strtolower(trim((string)($status ?? 'alive')));
+        if (!in_array($status, ['alive', 'deceased', 'absent', 'unknown'], true)) {
+            throw new HttpError(422, 'Parent status must be alive, deceased, absent, or unknown.');
+        }
+        return $status;
     }
 
     private function studentStatus(mixed $status): string
@@ -4653,6 +5936,63 @@ final class ApiController
         $id = filter_var($value, FILTER_VALIDATE_INT);
         if ($id === false || $id < 1) throw new HttpError(422, "$label identifier is invalid.");
         return $id;
+    }
+
+    private function voucherPeriod(mixed $input): string
+    {
+        if (!is_string($input) || !preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D', $input)) {
+            throw new HttpError(422, 'Choose a valid fee month.');
+        }
+        return $input . '-01';
+    }
+
+    private function voucherChargeSettings(string $period): array
+    {
+        $query = $this->db->prepare('SELECT ict,lms,arrears,adjustment,fine FROM voucher_charge_periods WHERE period=?');
+        $query->execute([$period]);
+        return $query->fetch() ?: ['ict'=>0,'lms'=>0,'arrears'=>0,'adjustment'=>0,'fine'=>0];
+    }
+
+    private function monthlyMinor(mixed $input, bool $signed = false): int
+    {
+        if ($input === '' || $input === null || $input === '0' || $input === '0.0' || $input === '0.00') return 0;
+        if ($signed && is_string($input) && str_starts_with($input, '-')) return -$this->monthlyMinor(substr($input, 1));
+        return $this->feeMinor($input);
+    }
+
+    private function feeChargePeriods(string $method): void
+    {
+        $actor = Auth::requireRole('super_admin', 'accounts');
+        if ($method === 'GET') {
+            Http::requireMethod('GET');
+            Http::json(['charges' => $this->voucherChargeSettings($this->voucherPeriod($_GET['month'] ?? date('Y-m')))]);
+        }
+        Auth::requireRole('super_admin');
+        Http::requireMethod('POST');
+        $body = Http::body();
+        $from = $this->voucherPeriod($body['from'] ?? null);
+        $to = $this->voucherPeriod($body['to'] ?? null);
+        $start = new DateTimeImmutable($from);
+        $end = new DateTimeImmutable($to);
+        if ($end < $start || $end > $start->modify('+119 months')) {
+            throw new HttpError(422, 'Choose a period of up to 120 months.');
+        }
+        $keys = ['ict','lms','arrears','adjustment','fine'];
+        $values = array_map(fn($key) => (int)$this->booleanValue($body[$key] ?? false, $key), $keys);
+        $this->db->beginTransaction();
+        try {
+            $save = $this->db->prepare('INSERT INTO voucher_charge_periods (period,ict,lms,arrears,adjustment,fine,updated_by) VALUES (?,?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE ict=VALUES(ict),lms=VALUES(lms),arrears=VALUES(arrears),adjustment=VALUES(adjustment),fine=VALUES(fine),updated_by=VALUES(updated_by)');
+            for ($month = $start; $month <= $end; $month = $month->modify('+1 month')) {
+                $save->execute([$month->format('Y-m-d'), ...$values, $actor['id']]);
+            }
+            $this->writeAudit($actor, 'fee_charge_periods_saved', 'fee_period', $from, ['to'=>$to,'charges'=>array_combine($keys,$values)]);
+            $this->db->commit();
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $error;
+        }
+        Http::json(['success'=>true]);
     }
 
     private function booleanValue(mixed $value, string $label): bool

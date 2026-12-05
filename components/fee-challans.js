@@ -120,7 +120,7 @@
             const sequence = ++periodRequest;
             for (const key of optional) controls[key].input.readOnly = true;
             try {
-                const response = await fetch("api.php?path=monthly-vouchers/charge-periods&month=" + encodeURIComponent(due.input.value.slice(0, 7)), { cache: "no-store" });
+                const response = await fetch("api.php?path=fee-charge-periods&month=" + encodeURIComponent(due.input.value.slice(0, 7)), { cache: "no-store" });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || "Charge settings are unavailable.");
                 if (sequence !== periodRequest) return;

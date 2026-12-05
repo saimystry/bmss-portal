@@ -815,41 +815,6 @@ LOCK TABLES `login_attempt_limits` WRITE;
 UNLOCK TABLES;
 
 --
--- Table structure for table `monthly_fee_payments`
---
-
-DROP TABLE IF EXISTS `monthly_fee_payments`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `monthly_fee_payments` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `voucher_id` bigint(20) unsigned NOT NULL,
-  `amount_minor` int(10) unsigned NOT NULL,
-  `method` enum('one_bill','bank_receipt','bank_transfer') NOT NULL,
-  `reference` varchar(100) NOT NULL,
-  `paid_on` date NOT NULL,
-  `verified_by` bigint(20) unsigned NOT NULL,
-  `verified_at` datetime NOT NULL DEFAULT current_timestamp(),
-  `evidence_mime` varchar(30) DEFAULT NULL,
-  `evidence_blob` mediumblob DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_fee_payment_ref` (`voucher_id`,`reference`),
-  KEY `verified_by` (`verified_by`),
-  CONSTRAINT `monthly_fee_payments_ibfk_1` FOREIGN KEY (`voucher_id`) REFERENCES `monthly_fee_vouchers` (`id`),
-  CONSTRAINT `monthly_fee_payments_ibfk_2` FOREIGN KEY (`verified_by`) REFERENCES `users` (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `monthly_fee_payments`
---
-
-LOCK TABLES `monthly_fee_payments` WRITE;
-/*!40000 ALTER TABLE `monthly_fee_payments` DISABLE KEYS */;
-/*!40000 ALTER TABLE `monthly_fee_payments` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
 -- Table structure for table `monthly_fee_rates`
 --
 
@@ -879,85 +844,6 @@ CREATE TABLE `monthly_fee_rates` (
 LOCK TABLES `monthly_fee_rates` WRITE;
 /*!40000 ALTER TABLE `monthly_fee_rates` DISABLE KEYS */;
 /*!40000 ALTER TABLE `monthly_fee_rates` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `monthly_fee_settings`
---
-
-DROP TABLE IF EXISTS `monthly_fee_settings`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `monthly_fee_settings` (
-  `id` tinyint(3) unsigned NOT NULL,
-  `due_day` tinyint(3) unsigned NOT NULL DEFAULT 9,
-  `annual_charge_month` tinyint(3) unsigned DEFAULT NULL,
-  `auto_generate` tinyint(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`),
-  CONSTRAINT `CONSTRAINT_1` CHECK (`due_day` between 1 and 28),
-  CONSTRAINT `CONSTRAINT_2` CHECK (`annual_charge_month` between 1 and 12)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `monthly_fee_settings`
---
-
-LOCK TABLES `monthly_fee_settings` WRITE;
-/*!40000 ALTER TABLE `monthly_fee_settings` DISABLE KEYS */;
-INSERT INTO `monthly_fee_settings` VALUES
-(1,9,NULL,0);
-/*!40000 ALTER TABLE `monthly_fee_settings` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `monthly_fee_vouchers`
---
-
-DROP TABLE IF EXISTS `monthly_fee_vouchers`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `monthly_fee_vouchers` (
-  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `student_id` bigint(20) unsigned NOT NULL,
-  `academic_year_id` bigint(20) unsigned NOT NULL,
-  `period` date NOT NULL,
-  `issued_on` date NOT NULL,
-  `due_on` date NOT NULL,
-  `student_name` varchar(180) NOT NULL,
-  `father_name` varchar(180) DEFAULT NULL,
-  `admission_number` varchar(80) NOT NULL,
-  `class_name` varchar(120) NOT NULL,
-  `section_name` varchar(120) NOT NULL,
-  `consumer_number` varchar(80) DEFAULT NULL,
-  `bill_number` varchar(100) DEFAULT NULL,
-  `tuition_minor` int(10) unsigned NOT NULL,
-  `annual_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `ict_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `lms_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `arrears_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `adjustment_minor` int(11) NOT NULL DEFAULT 0,
-  `fine_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `total_minor` int(10) unsigned NOT NULL,
-  `paid_minor` int(10) unsigned NOT NULL DEFAULT 0,
-  `late_fine_minor` int(10) unsigned NOT NULL DEFAULT 50000,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_monthly_voucher_student_period` (`student_id`,`period`),
-  KEY `idx_monthly_voucher_period` (`period`,`id`),
-  KEY `academic_year_id` (`academic_year_id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_1` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
-  CONSTRAINT `monthly_fee_vouchers_ibfk_2` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
-  CONSTRAINT `ck_monthly_voucher_balance` CHECK (`paid_minor` <= `total_minor`)
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `monthly_fee_vouchers`
---
-
-LOCK TABLES `monthly_fee_vouchers` WRITE;
-/*!40000 ALTER TABLE `monthly_fee_vouchers` DISABLE KEYS */;
-/*!40000 ALTER TABLE `monthly_fee_vouchers` ENABLE KEYS */;
 UNLOCK TABLES;
 
 --
@@ -2073,16 +1959,16 @@ CREATE TABLE `student_family_profiles` (
 LOCK TABLES `student_family_profiles` WRITE;
 /*!40000 ALTER TABLE `student_family_profiles` DISABLE KEYS */;
 INSERT INTO `student_family_profiles` VALUES
-(12,'Demo Kamran Malik','0000-1000001','Teacher','demo-father-001@example.test','Demo Hira Malik','0000-2000001','Designer','demo-mother-001@example.test','Demo Emergency Contact 001','Aunt','0000-3000001','Demo Address 001 (fictional)'),
-(13,'Demo Faris Siddiqui','0000-1000002','Engineer','demo-father-002@example.test','Demo Amna Siddiqui','0000-2000002','Shopkeeper','demo-mother-002@example.test','Demo Emergency Contact 002','Aunt','0000-3000002','Demo Address 002 (fictional)'),
-(14,'Demo Usman Qureshi','0000-1000003','Designer','demo-father-003@example.test','Demo Sara Qureshi','0000-2000003','Researcher','demo-mother-003@example.test','Demo Emergency Contact 003','Aunt','0000-3000003','Demo Address 003 (fictional)'),
-(15,'Demo Adil Ahmed','0000-1000004','Shopkeeper','demo-father-004@example.test','Demo Nida Ahmed','0000-2000004','Teacher','demo-mother-004@example.test','Demo Emergency Contact 004','Aunt','0000-3000004','Demo Address 004 (fictional)'),
-(16,'Demo Sameer Raza','0000-1000005','Researcher','demo-father-005@example.test','Demo Mariam Raza','0000-2000005','Engineer','demo-mother-005@example.test','Demo Emergency Contact 005','Aunt','0000-3000005','Demo Address 005 (fictional)'),
-(17,'Demo Danish Khan','0000-1000006','Teacher','demo-father-006@example.test','Demo Ayesha Khan','0000-2000006','Designer','demo-mother-006@example.test','Demo Emergency Contact 006','Aunt','0000-3000006','Demo Address 006 (fictional)'),
-(18,'Demo Bilal Hasan','0000-1000007','Engineer','demo-father-007@example.test','Demo Rabia Hasan','0000-2000007','Shopkeeper','demo-mother-007@example.test','Demo Emergency Contact 007','Aunt','0000-3000007','Demo Address 007 (fictional)'),
-(19,'Demo Omar Mir','0000-1000008','Designer','demo-father-008@example.test','Demo Sana Mir','0000-2000008','Researcher','demo-mother-008@example.test','Demo Emergency Contact 008','Aunt','0000-3000008','Demo Address 008 (fictional)'),
-(20,'Demo Saad Iqbal','0000-1000009','Shopkeeper','demo-father-009@example.test','Demo Noor Iqbal','0000-2000009','Teacher','demo-mother-009@example.test','Demo Emergency Contact 009','Aunt','0000-3000009','Demo Address 009 (fictional)'),
-(21,'Demo Hassan Ali','0000-1000010','Researcher','demo-father-010@example.test','Demo Iqra Ali','0000-2000010','Engineer','demo-mother-010@example.test','Demo Emergency Contact 010','Aunt','0000-3000010','Demo Address 010 (fictional)');
+(12,'Demo Kamran Malik','03100000001','Teacher','demo-father-001@example.test','Demo Hira Malik','03200000001','Designer','demo-mother-001@example.test','Demo Emergency Contact 001','Aunt','03300000001','Demo Address 001 (fictional)'),
+(13,'Demo Faris Siddiqui','03100000002','Engineer','demo-father-002@example.test','Demo Amna Siddiqui','03200000002','Shopkeeper','demo-mother-002@example.test','Demo Emergency Contact 002','Aunt','03300000002','Demo Address 002 (fictional)'),
+(14,'Demo Usman Qureshi','03100000003','Designer','demo-father-003@example.test','Demo Sara Qureshi','03200000003','Researcher','demo-mother-003@example.test','Demo Emergency Contact 003','Aunt','03300000003','Demo Address 003 (fictional)'),
+(15,'Demo Adil Ahmed','03100000004','Shopkeeper','demo-father-004@example.test','Demo Nida Ahmed','03200000004','Teacher','demo-mother-004@example.test','Demo Emergency Contact 004','Aunt','03300000004','Demo Address 004 (fictional)'),
+(16,'Demo Sameer Raza','03100000005','Researcher','demo-father-005@example.test','Demo Mariam Raza','03200000005','Engineer','demo-mother-005@example.test','Demo Emergency Contact 005','Aunt','03300000005','Demo Address 005 (fictional)'),
+(17,'Demo Danish Khan','03100000006','Teacher','demo-father-006@example.test','Demo Ayesha Khan','03200000006','Designer','demo-mother-006@example.test','Demo Emergency Contact 006','Aunt','03300000006','Demo Address 006 (fictional)'),
+(18,'Demo Bilal Hasan','03100000007','Engineer','demo-father-007@example.test','Demo Rabia Hasan','03200000007','Shopkeeper','demo-mother-007@example.test','Demo Emergency Contact 007','Aunt','03300000007','Demo Address 007 (fictional)'),
+(19,'Demo Omar Mir','03100000008','Designer','demo-father-008@example.test','Demo Sana Mir','03200000008','Researcher','demo-mother-008@example.test','Demo Emergency Contact 008','Aunt','03300000008','Demo Address 008 (fictional)'),
+(20,'Demo Saad Iqbal','03100000009','Shopkeeper','demo-father-009@example.test','Demo Noor Iqbal','03200000009','Teacher','demo-mother-009@example.test','Demo Emergency Contact 009','Aunt','03300000009','Demo Address 009 (fictional)'),
+(21,'Demo Hassan Ali','03100000010','Researcher','demo-father-010@example.test','Demo Iqra Ali','03200000010','Engineer','demo-mother-010@example.test','Demo Emergency Contact 010','Aunt','03300000010','Demo Address 010 (fictional)');
 /*!40000 ALTER TABLE `student_family_profiles` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -2221,16 +2107,16 @@ CREATE TABLE `students` (
 LOCK TABLES `students` WRITE;
 /*!40000 ALTER TABLE `students` DISABLE KEYS */;
 INSERT INTO `students` VALUES
-(12,'DEMO-2026-001','Demo Ayaan Malik',NULL,'2019-03-14','Male','Hira Malik','0000-2000001','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(13,'DEMO-2026-002','Demo Maryam Siddiqui',NULL,'2019-05-21','Female','Amna Siddiqui','0000-2000002','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(14,'DEMO-2026-003','Demo Hamza Qureshi',NULL,'2019-07-08','Male','Sara Qureshi','0000-2000003','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(15,'DEMO-2026-004','Demo Inaya Ahmed',NULL,'2019-11-19','Female','Nida Ahmed','0000-2000004','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(16,'DEMO-2026-005','Demo Zain Raza',NULL,'2019-02-05','Male','Mariam Raza','0000-2000005','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
-(17,'DEMO-2026-006','Demo Hania Khan',NULL,'2019-09-27','Female','Ayesha Khan','0000-2000006','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(18,'DEMO-2026-007','Demo Kabir Hasan',NULL,'2018-04-16','Male','Rabia Hasan','0000-2000007','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(19,'DEMO-2026-008','Demo Alina Mir',NULL,'2018-06-12','Female','Sana Mir','0000-2000008','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(20,'DEMO-2026-009','Demo Rayyan Iqbal',NULL,'2018-08-23','Male','Noor Iqbal','0000-2000009','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
-(21,'DEMO-2026-010','Demo Zara Ali',NULL,'2018-10-03','Female','Iqra Ali','0000-2000010','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21');
+(12,'BES-26-0001','Demo Ayaan Malik','03000000001','2019-03-14','Male','Hira Malik','03200000001','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(13,'BES-26-0002','Demo Maryam Siddiqui','03000000002','2019-05-21','Female','Amna Siddiqui','03200000002','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(14,'BES-26-0003','Demo Hamza Qureshi','03000000003','2019-07-08','Male','Sara Qureshi','03200000003','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(15,'BES-26-0004','Demo Inaya Ahmed','03000000004','2019-11-19','Female','Nida Ahmed','03200000004','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(16,'BES-26-0005','Demo Zain Raza','03000000005','2019-02-05','Male','Mariam Raza','03200000005','Fictional record for local testing.','2026-11-15 18:41:20','2026-11-15 18:41:20'),
+(17,'BES-26-0006','Demo Hania Khan','03000000006','2019-09-27','Female','Ayesha Khan','03200000006','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(18,'BES-26-0007','Demo Kabir Hasan','03000000007','2018-04-16','Male','Rabia Hasan','03200000007','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(19,'BES-26-0008','Demo Alina Mir','03000000008','2018-06-12','Female','Sana Mir','03200000008','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(20,'BES-26-0009','Demo Rayyan Iqbal','03000000009','2018-08-23','Male','Noor Iqbal','03200000009','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21'),
+(21,'BES-26-0010','Demo Zara Ali','03000000010','2018-10-03','Female','Iqra Ali','03200000010','Fictional record for local testing.','2026-11-15 18:41:21','2026-11-15 18:41:21');
 /*!40000 ALTER TABLE `students` ENABLE KEYS */;
 UNLOCK TABLES;
 

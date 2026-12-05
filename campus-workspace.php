@@ -187,18 +187,16 @@ $descriptions = [
             <p id="accounts-status" class="my-3 text-sm text-bmjs-muted" role="status">Loading accounts activity…</p>
             <div class="accounts-metrics">
                 <a href="fee-challans.php?status=awaiting_accounts"><span>Admission challans awaiting issue</span><strong id="accounts-awaiting">—</strong></a>
-                <a href="accounts-vouchers.php"><span>Monthly fees verified</span><strong id="accounts-verified">—</strong></a>
-                <a href="accounts-vouchers.php"><span>Monthly fees outstanding</span><strong id="accounts-balance">—</strong></a>
-                <a href="accounts-vouchers.php?status=Overdue"><span>Overdue monthly vouchers</span><strong id="accounts-overdue">—</strong></a>
+                <a href="fee-challans.php?status=outstanding"><span>Admission challans outstanding</span><strong id="accounts-admission-outstanding">—</strong></a>
+                <a href="fee-challans.php?status=paid"><span>Admission challans paid</span><strong id="accounts-admission-paid">—</strong></a>
             </div>
             <div class="grid gap-4 lg:grid-cols-2">
                 <section class="planner-panel" aria-labelledby="collection-title">
                     <h2 id="collection-title" class="font-heading text-xl font-bold">Fees</h2>
                     <dl class="accounts-job-list">
-                        <div><dt>Monthly vouchers issued</dt><dd id="accounts-issued">—</dd></div>
                         <div><dt>Admission challans with a balance</dt><dd id="accounts-admission-balance">—</dd></div>
                     </dl>
-                    <div class="mt-4 flex flex-wrap gap-2"><a class="planner-button planner-button-secondary" href="accounts-vouchers.php">Monthly register</a><a class="planner-button planner-button-secondary" href="fee-challans.php">Admission challans</a></div>
+                    <div class="mt-4 flex flex-wrap gap-2"><a class="planner-button planner-button-secondary" href="fee-challans.php">Admission challans</a></div>
                 </section>
                 <section class="planner-panel" aria-labelledby="payroll-title">
                     <h2 id="payroll-title" class="font-heading text-xl font-bold">Payroll</h2>
@@ -209,7 +207,6 @@ $descriptions = [
             <section class="planner-panel" aria-labelledby="automation-title">
                 <h2 id="automation-title" class="font-heading text-xl font-bold">Automation status</h2>
                 <div class="accounts-schedule-grid">
-                    <article class="office-block"><h3>Monthly vouchers <span id="accounts-vouchers-mode" class="office-badge"></span></h3><p id="accounts-vouchers-job" class="office-note"></p><a class="text-sm font-semibold text-bmjs-maroon underline" href="accounts-vouchers.php?view=rates">Fee rates and schedule</a></article>
                     <article class="office-block"><h3>Payroll drafts <span id="accounts-payroll-mode" class="office-badge"></span></h3><p id="accounts-payroll-job" class="office-note"></p><a class="text-sm font-semibold text-bmjs-maroon underline" href="staff-payroll.php#payroll-schedule">Payroll schedule</a></article>
                 </div>
             </section>

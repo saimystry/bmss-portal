@@ -64,7 +64,6 @@ trait AdmissionFees
         if ($method === 'GET' && count($parts) === 4 && $parts[2] === 'receipt') {
             $this->downloadReceipt('admission',$id,$this->positiveId($parts[3],'Payment'));
         }
-        if ($count === 3 && $parts[2] === 'print') throw new HttpError(410, 'Voucher printing has been removed. Use CSV export.');
         if ($method === 'POST' && $count === 3) {
             $action = $parts[2];
             if (in_array($action, ['issue', 'payment'], true)) Auth::requireRole('accounts');
@@ -260,13 +259,6 @@ trait AdmissionFees
         $categories = array_map(fn($item) => $this->feeCategory($item['label']), $items);
         $period = in_array('tuition',$categories,true)
             ? $this->voucherPeriod(($body['tuition_month'] ?? '') ?: substr($due,0,7)) : null;
-        if ($row['enrollment_id'] && ($period || in_array('annual',$categories,true))) {
-            $settings = $this->db->query('SELECT id FROM monthly_fee_settings WHERE id=1 FOR UPDATE')->fetchColumn();
-            $billed = $this->db->prepare('SELECT 1 FROM student_enrollments e JOIN monthly_fee_vouchers v ON v.student_id=e.student_id
-                AND v.academic_year_id=e.academic_year_id WHERE e.id=? AND ((v.period=? AND v.tuition_minor>0) OR (? AND v.annual_minor>0)) LIMIT 1');
-            $billed->execute([$row['enrollment_id'],$period,in_array('annual',$categories,true) ? 1 : 0]);
-            if ($billed->fetchColumn()) throw new HttpError(409, 'Tuition for that month or the annual charge is already on a monthly voucher. Remove the duplicate line.');
-        }
         $this->db->prepare('UPDATE admission_fee_challans SET state = "issued", issued_by = ?, issued_at = CURRENT_TIMESTAMP,
             due_on = ?, line_items = ?, total_minor = ?, consumer_number=?, bill_number=?, tuition_period=?, revision_number = revision_number + 1 WHERE id = ?')
             ->execute([$actor['id'], $due, json_encode($items, JSON_THROW_ON_ERROR), $total,

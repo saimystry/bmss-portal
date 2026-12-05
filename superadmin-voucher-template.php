@@ -23,7 +23,7 @@ require_once __DIR__ . '/app/page-guard.php';
             <p id="voucher-status" class="my-3 text-sm text-bmjs-muted" role="status"></p>
             <section class="planner-panel" aria-labelledby="charge-title">
                 <h2 id="charge-title" class="font-heading text-xl font-bold">Optional voucher charges</h2>
-                <p class="office-note">Choose the billing months and the charges Accounts may apply. Saving replaces the selection for each month in the range. The late-fine setting applies to new monthly vouchers; previously issued vouchers keep their terms.</p>
+                <p class="office-note">Choose the billing months and the charges Accounts may apply to admission challans. Saving replaces the selection for each month in the range.</p>
                 <form id="charge-period-form" class="planner-form">
                     <div class="office-form-grid"><label>From month<input name="from" type="month" required></label><label>Through month<input name="to" type="month" required></label></div>
                     <div class="office-form-grid">

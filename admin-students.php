@@ -58,41 +58,101 @@ $isAdmissions = $user['role'] === 'admission_officer';
             </div>
         </form>
     </dialog>
-    <dialog id="student-dialog" aria-labelledby="form-title" class="w-[min(95vw,720px)] rounded-2xl p-0 shadow-2xl backdrop:bg-black/40">
-        <form id="student-form" class="p-6"><div class="mb-5 flex items-center justify-between"><div><h2 id="form-title" class="font-heading text-xl font-bold">Add student</h2><p class="mt-1 text-sm text-bmjs-muted">Student, enrollment, and family details.</p></div><button id="close-dialog" type="button" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
-            <input id="record-id" type="hidden">
-            <fieldset class="mb-4 flex flex-wrap items-start gap-4 rounded-xl border border-gray-200 p-3">
-                <legend class="px-1 text-sm font-semibold">Profile picture</legend>
-                <img id="student-photo-preview" width="80" height="80" class="rounded-xl" style="width: 5rem; height: 5rem; object-fit: cover" alt="Current student profile picture" hidden>
+    <dialog id="student-dialog" aria-labelledby="form-title" class="student-details-dialog student-form-dialog">
+        <form id="student-form">
+            <header class="student-form-header">
                 <div>
-                    <input id="student-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a student profile picture" aria-describedby="student-photo-help">
-                    <p id="student-photo-help" class="mt-1 text-xs text-bmjs-muted">JPEG, PNG, or WebP up to 30 MB and 24 megapixels. Photos are saved at 200 KB or less.</p>
-                    <label id="student-photo-remove" class="mt-2 text-sm" hidden><input id="student-remove-photo" type="checkbox"> Remove current picture</label>
+                    <p class="student-form-eyebrow">Student record</p>
+                    <h2 id="form-title" class="font-heading text-xl font-bold">Add student</h2>
+                    <p class="mt-1 text-sm text-bmjs-muted">Enter the student’s profile, placement, and contact details.</p>
                 </div>
-            </fieldset>
-            <div class="grid gap-4 sm:grid-cols-2"><label class="sm:col-span-2 text-sm font-semibold">Full name<input id="full-name" required maxlength="100" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal"></label><label class="sm:col-span-2 text-sm font-semibold">Admission number<input id="admission-number" required maxlength="80" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal"></label><label class="sm:col-span-2 text-sm font-semibold">Student phone <span class="font-normal text-bmjs-muted">(optional)</span><input id="student-phone" type="tel" maxlength="40" autocomplete="tel" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal" placeholder="e.g. 0300 1234567"></label><label class="text-sm font-semibold">Class<select id="student-class" required class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select></label><label class="text-sm font-semibold">Section<select id="student-section" required class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select></label><label class="sm:col-span-2 text-sm font-semibold">Enrollment status<select id="student-status" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"><option value="active">Enrolled</option><option value="inactive">Inactive</option><option value="sor">SOR (Struck Off Register)</option><option value="transferred">Transferred</option><option value="graduated">Graduated</option></select></label><label class="text-sm font-semibold">SOR effective date<input id="student-status-date" type="date" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal"></label><label class="text-sm font-semibold">Correction / status reason<input id="student-reason" maxlength="1000" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal" placeholder="Optional"></label></div>
-            <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                <label class="text-sm font-semibold">Date of birth<input id="student-birth-date" type="date" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 font-normal"></label>
-                <label class="text-sm font-semibold">Home address<input data-family-field="home_address" maxlength="300" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 font-normal"></label>
-            </div>
-            <div class="mt-5 grid gap-4 sm:grid-cols-2">
-                <?php foreach (['father' => 'Father', 'mother' => 'Mother'] as $prefix => $parent): ?>
-                    <fieldset class="space-y-2 rounded-xl border border-gray-200 p-3">
-                        <legend class="px-1 font-semibold"><?= $parent ?></legend>
-                        <?php foreach (['name' => ['Name', 'text', 180], 'phone' => ['Phone', 'tel', 40], 'occupation' => ['Occupation', 'text', 150], 'email' => ['Email', 'email', 254]] as $field => [$label, $type, $length]): ?>
-                            <label class="block text-sm font-semibold"><?= $label ?><input type="<?= $type ?>" data-family-field="<?= $prefix . '_' . $field ?>" maxlength="<?= $length ?>" class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal"></label>
-                        <?php endforeach; ?>
+                <button id="close-dialog" type="button" class="student-form-close" aria-label="Close form"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </header>
+            <div class="student-form-content">
+                <input id="record-id" type="hidden">
+                <section class="student-form-section" aria-labelledby="student-profile-heading">
+                    <div class="student-form-section-heading"><h3 id="student-profile-heading">Student profile</h3><p>Basic details used to identify this student.</p></div>
+                    <div class="student-form-grid">
+                        <label class="student-form-label">Full name <span class="required-mark">*</span><input id="full-name" required maxlength="180" autocomplete="name"></label>
+                        <label class="student-form-label">Admission number <span class="required-mark">*</span><input id="admission-number" required maxlength="11" pattern="BES-[0-9]{2}-[0-9]{4}" placeholder="BES-24-0213" title="BES means Benchmark Education System. Use BES-##-####, for example BES-24-0213."></label>
+                        <label class="student-form-label">Student phone <span class="optional-mark">Optional</span><input id="student-phone" type="tel" inputmode="numeric" maxlength="11" pattern="03[0-9]{9}" autocomplete="tel" placeholder="03001234567" title="Enter exactly 11 digits beginning with 03."></label>
+                        <label class="student-form-label">Date of birth<input id="student-birth-date" type="date"></label>
+                        <label class="student-form-label">Gender<select id="student-gender"><option value="">Select</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+                    </div>
+                    <fieldset class="student-photo-field">
+                        <legend>Profile picture <span class="optional-mark">Optional</span></legend>
+                        <img id="student-photo-preview" width="80" height="80" alt="Current student profile picture" hidden>
+                        <div>
+                            <input id="student-photo-file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose a student profile picture" aria-describedby="student-photo-help">
+                            <p id="student-photo-help" class="mt-1 text-xs text-bmjs-muted">JPEG, PNG, or WebP up to 30 MB and 24 megapixels. Photos are saved at 200 KB or less.</p>
+                            <label id="student-photo-remove" class="mt-2 text-sm" hidden><input id="student-remove-photo" type="checkbox"> Remove current picture</label>
+                        </div>
                     </fieldset>
-                <?php endforeach; ?>
+                </section>
+
+                <section class="student-form-section" aria-labelledby="student-enrollment-heading">
+                    <div class="student-form-section-heading"><h3 id="student-enrollment-heading">Placement and enrollment</h3><p>Choose the student’s current class, section, and enrollment status.</p></div>
+                    <div class="student-form-grid">
+                        <label class="student-form-label">Class <span class="required-mark">*</span><select id="student-class" required></select></label>
+                        <label class="student-form-label">Section <span class="required-mark">*</span><select id="student-section" required></select></label>
+                        <label class="student-form-label">Enrollment status<select id="student-status"><option value="active">Enrolled</option><option value="inactive">Inactive</option><option value="sor">SOR (Struck Off Register)</option><option value="transferred">Transferred</option><option value="graduated">Graduated</option></select></label>
+                        <label class="student-form-label">SOR effective date<input id="student-status-date" type="date"></label>
+                        <label class="student-form-label student-form-span">Correction / status reason <span class="optional-mark">Optional</span><input id="student-reason" maxlength="1000" placeholder="Add a note if this is a correction"></label>
+                    </div>
+                </section>
+
+                <section class="student-form-section" aria-labelledby="student-family-heading">
+                    <div class="student-form-section-heading"><h3 id="student-family-heading">Family and emergency contacts</h3><p>Parent details are only shown when that parent’s status is Alive. Phone numbers must be 11 digits starting with 03. CNICs are optional; enter 13 digits with or without hyphens.</p></div>
+                    <div class="student-form-grid">
+                        <label class="student-form-label">Father status<select id="father-status"><option value="alive">Alive</option><option value="deceased">Deceased</option><option value="absent">Absent</option><option value="unknown">Unknown</option></select></label>
+                        <label class="student-form-label">Mother status<select id="mother-status"><option value="alive">Alive</option><option value="deceased">Deceased</option><option value="absent">Absent</option><option value="unknown">Unknown</option></select></label>
+                    </div>
+                    <div class="student-form-grid student-parent-grid">
+                        <fieldset class="student-parent-fieldset" id="father-fieldset">
+                            <legend>Father details</legend>
+                            <label class="student-form-label">Name <span class="required-mark">*</span><input data-family-field="father_name" maxlength="180"></label>
+                            <label class="student-form-label">CNIC <span class="optional-mark">Optional</span><input data-family-field="father_cnic" type="text" inputmode="numeric" pattern="(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])" maxlength="15" placeholder="12345-1234567-1" title="Enter 13 digits, with or without the standard hyphens." autocomplete="off"></label>
+                            <label class="student-form-label">Phone <span class="required-mark">*</span><input type="tel" inputmode="numeric" data-family-field="father_phone" maxlength="11" pattern="03[0-9]{9}" placeholder="03001234567" title="Enter exactly 11 digits beginning with 03."></label>
+                            <label class="student-form-label">Occupation <span class="optional-mark">Optional</span><input data-family-field="father_occupation" maxlength="150"></label>
+                            <label class="student-form-label">Email <span class="optional-mark">Optional</span><input type="email" data-family-field="father_email" maxlength="254"></label>
+                        </fieldset>
+                        <fieldset class="student-parent-fieldset" id="mother-fieldset">
+                            <legend>Mother details</legend>
+                            <label class="student-form-label">Name <span class="required-mark">*</span><input data-family-field="mother_name" maxlength="180"></label>
+                            <label class="student-form-label">CNIC <span class="optional-mark">Optional</span><input data-family-field="mother_cnic" type="text" inputmode="numeric" pattern="(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])" maxlength="15" placeholder="12345-1234567-1" title="Enter 13 digits, with or without the standard hyphens." autocomplete="off"></label>
+                            <label class="student-form-label">Phone <span class="required-mark">*</span><input type="tel" inputmode="numeric" data-family-field="mother_phone" maxlength="11" pattern="03[0-9]{9}" placeholder="03001234567" title="Enter exactly 11 digits beginning with 03."></label>
+                            <label class="student-form-label">Occupation <span class="optional-mark">Optional</span><input data-family-field="mother_occupation" maxlength="150"></label>
+                            <label class="student-form-label">Email <span class="optional-mark">Optional</span><input type="email" data-family-field="mother_email" maxlength="254"></label>
+                        </fieldset>
+                    </div>
+                    <fieldset class="student-parent-fieldset student-guardian-fieldset" id="guardian-fieldset" hidden>
+                        <legend>Legal guardian <span class="required-mark">Required when both parents are unavailable</span></legend>
+                        <div class="student-form-grid student-form-grid-four">
+                            <label class="student-form-label">Name <span class="required-mark">*</span><input data-family-field="guardian_name" maxlength="180"></label>
+                            <label class="student-form-label">CNIC <span class="optional-mark">Optional</span><input data-family-field="guardian_cnic" type="text" inputmode="numeric" pattern="(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])" maxlength="15" placeholder="12345-1234567-1" title="Enter 13 digits, with or without the standard hyphens." autocomplete="off"></label>
+                            <label class="student-form-label">Phone <span class="required-mark">*</span><input type="tel" inputmode="numeric" data-family-field="guardian_phone" maxlength="11" pattern="03[0-9]{9}" placeholder="03001234567" title="Enter exactly 11 digits beginning with 03."></label>
+                            <label class="student-form-label">Relationship <span class="required-mark">*</span><input data-family-field="guardian_relationship" maxlength="80" placeholder="e.g. grandparent, aunt"></label>
+                            <label class="student-form-label">Court order reference <span class="optional-mark">Optional</span><input data-family-field="guardian_court_order" maxlength="255"></label>
+                        </div>
+                    </fieldset>
+                    <fieldset class="student-parent-fieldset student-emergency-fieldset">
+                        <legend>Emergency contact <span class="required-mark">Required</span></legend>
+                        <div class="student-form-grid">
+                            <label class="student-form-label">Name <span class="required-mark">*</span><input data-family-field="emergency_name_1" maxlength="180" required></label>
+                            <label class="student-form-label">CNIC <span class="optional-mark">Optional</span><input data-family-field="emergency_cnic_1" type="text" inputmode="numeric" pattern="(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])" maxlength="15" placeholder="12345-1234567-1" title="Enter 13 digits, with or without the standard hyphens." autocomplete="off"></label>
+                            <label class="student-form-label">Relationship <span class="required-mark">*</span><input data-family-field="emergency_relationship_1" maxlength="80" required placeholder="e.g. grandparent, aunt, family friend"></label>
+                            <label class="student-form-label">Phone <span class="required-mark">*</span><input type="tel" inputmode="numeric" data-family-field="emergency_phone_1" maxlength="11" pattern="03[0-9]{9}" placeholder="03001234567" title="Enter exactly 11 digits beginning with 03." required></label>
+                        </div>
+                    </fieldset>
+                    <label class="student-form-label student-address-field">Home address <span class="optional-mark">Optional</span><input data-family-field="home_address" maxlength="300" autocomplete="street-address"></label>
+                </section>
+                <p id="family-load-status" class="text-sm text-bmjs-muted" role="status"></p>
+                <p id="form-error" class="hidden text-sm text-red-700" role="alert"></p>
             </div>
-            <fieldset class="mt-4 grid gap-3 rounded-xl border border-gray-200 p-3 sm:grid-cols-2">
-                <legend class="px-1 font-semibold">Emergency contact</legend>
-                <label class="text-sm font-semibold">Name<input data-family-field="emergency_name" maxlength="180" class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal"></label>
-                <label class="text-sm font-semibold">Relationship<input data-family-field="emergency_relationship" maxlength="80" class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal"></label>
-                <label class="text-sm font-semibold">Phone<input type="tel" data-family-field="emergency_phone" maxlength="40" class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 font-normal"></label>
-            </fieldset>
-            <p id="family-load-status" class="mt-3 text-sm text-bmjs-muted" role="status"></p>
-            <p id="form-error" class="mt-3 hidden text-sm text-red-700" role="alert"></p><div class="mt-6 flex justify-end gap-2"><button id="cancel-edit" type="button" class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-bold">Cancel</button><button class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white hover:bg-bmjs-accent disabled:opacity-50" type="submit">Save student</button></div>
+            <footer class="student-form-footer">
+                <button id="cancel-edit" type="button" class="student-form-cancel">Cancel</button>
+                <button class="student-form-save" type="submit">Save student</button>
+            </footer>
         </form>
     </dialog>
     <dialog id="student-details-dialog" class="student-details-dialog" aria-labelledby="student-details-title">

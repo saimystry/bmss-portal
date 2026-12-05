@@ -1,6 +1,6 @@
 (() => {
     const byId = id => document.getElementById(id);
-    const state = { accounts: [], actor: null };
+    const state = { accounts: [], actor: null, editing: null, teacherDuties: null, dutiesRequest: 0 };
     const report = (message, isError = false) => {
         const target = byId(isError ? "page-error" : "notice");
         target.textContent = message;
@@ -39,6 +39,72 @@
             control.closest("label").hidden = isPrimary;
             control.disabled = !allowed || isPrimary;
         }
+    };
+    const isTeacherLeaving = () => state.editing?.role === "teacher" &&
+        ((Number(state.editing.is_active) === 1 && !byId("account-active").checked) ||
+            byId("account-role").value !== "teacher");
+    const renderReplacementOptions = () => {
+        const previous = new Map([
+            ["transfer-shared-teacher", byId("transfer-shared-teacher").value],
+            ["transfer-subject-teacher", byId("transfer-subject-teacher").value],
+            ["transfer-hrt-teacher", byId("transfer-hrt-teacher").value],
+            ["transfer-lead-teacher", byId("transfer-lead-teacher").value]
+        ]);
+        const replacements = state.accounts.filter(account =>
+            account.role === "teacher" && Number(account.is_active) === 1 &&
+            String(account.id) !== String(state.editing?.id)
+        ).sort((left, right) => left.display_name.localeCompare(right.display_name));
+        for (const id of previous.keys()) {
+            const select = byId(id);
+            select.replaceChildren(new Option(replacements.length ? "Select replacement" : "No active replacement teachers", ""));
+            replacements.forEach(account => select.add(new Option(
+                `${account.display_name} (${account.username})`, String(account.id)
+            )));
+            if (replacements.some(account => String(account.id) === previous.get(id))) {
+                select.value = previous.get(id);
+            }
+        }
+    };
+    const refreshTeacherExit = async () => {
+        const fieldset = byId("teacher-exit-transfer");
+        const requestId = ++state.dutiesRequest;
+        if (!isTeacherLeaving()) {
+            fieldset.hidden = true;
+            state.teacherDuties = null;
+            return;
+        }
+        fieldset.hidden = false;
+        state.teacherDuties = null;
+        byId("teacher-duty-summary").textContent = "Loading current subject, HRT, and subject-lead duties…";
+        renderReplacementOptions();
+        try {
+            const data = await request(`admin/users/${encodeURIComponent(state.editing.id)}/teacher-duties`);
+            if (requestId !== state.dutiesRequest || !isTeacherLeaving()) return;
+            state.teacherDuties = data.duties;
+            const counts = data.duties.counts;
+            const total = counts.subject_assignments + counts.homeroom_assignments + counts.subject_leads;
+            byId("teacher-duty-summary").textContent = total
+                ? `${counts.subject_assignments} subject assignment(s), ${counts.homeroom_assignments} HRT assignment(s), and ${counts.subject_leads} subject-lead assignment(s) will transfer. Draft and returned marks move to the replacement; submitted/approved marks retain their audit ownership.`
+                : "This teacher has no active duties in the current academic year. No replacement is required.";
+        } catch (error) {
+            if (requestId !== state.dutiesRequest) return;
+            byId("teacher-duty-summary").textContent = error.message || "Current teacher duties could not be loaded.";
+        }
+    };
+    const replacementPayload = () => {
+        if (!isTeacherLeaving() || !state.teacherDuties) return null;
+        const counts = state.teacherDuties.counts;
+        if (!counts.subject_assignments && !counts.homeroom_assignments && !counts.subject_leads) return null;
+        const one = byId("transfer-one-teacher").checked;
+        const value = id => byId(id).value;
+        return {
+            subject_teacher_id: counts.subject_assignments
+                ? Number(one ? value("transfer-shared-teacher") : value("transfer-subject-teacher")) || null : null,
+            homeroom_teacher_id: counts.homeroom_assignments
+                ? Number(one ? value("transfer-shared-teacher") : value("transfer-hrt-teacher")) || null : null,
+            subject_lead_teacher_id: counts.subject_leads
+                ? Number(one ? value("transfer-shared-teacher") : value("transfer-lead-teacher")) || null : null
+        };
     };
     const render = () => {
         const query = byId("account-search").value.trim().toLowerCase();
@@ -98,6 +164,12 @@
         const form = byId("account-form");
         form.reset();
         byId("form-error").classList.add("hidden");
+        state.editing = account;
+        state.teacherDuties = null;
+        state.dutiesRequest++;
+        byId("teacher-exit-transfer").hidden = true;
+        byId("transfer-shared-group").hidden = !byId("transfer-one-teacher").checked;
+        byId("transfer-per-duty").hidden = byId("transfer-one-teacher").checked;
         byId("account-id").value = account ? String(account.id) : "";
         byId("dialog-title").textContent = resetOnly ? "Reset user password" : (account ? "Edit user" : "Add user");
         byId("password-help").textContent = resetOnly
@@ -118,6 +190,7 @@
         for (const control of workspaceControls) control.checked = (account?.additional_workspaces || []).includes(control.value);
         updateWorkspaces();
         byId("account-dialog").showModal();
+        refreshTeacherExit();
         if (resetOnly) byId("account-password").focus();
     };
     const load = async () => {
@@ -134,6 +207,19 @@
     byId("account-search").addEventListener("input", render);
     byId("account-role-filter").addEventListener("change", render);
     byId("account-role").addEventListener("change", updateWorkspaces);
+    byId("account-role").addEventListener("change", refreshTeacherExit);
+    byId("account-active").addEventListener("change", refreshTeacherExit);
+    byId("transfer-one-teacher").addEventListener("change", () => {
+        const one = byId("transfer-one-teacher").checked;
+        byId("transfer-shared-group").hidden = !one;
+        byId("transfer-per-duty").hidden = one;
+        if (!one) {
+            const shared = byId("transfer-shared-teacher").value;
+            ["transfer-subject-teacher", "transfer-hrt-teacher", "transfer-lead-teacher"].forEach(id => {
+                if (!byId(id).value) byId(id).value = shared;
+            });
+        }
+    });
     byId("add-account").addEventListener("click", () => open());
     byId("cancel-dialog").addEventListener("click", () => byId("account-dialog").close());
     byId("account-form").addEventListener("submit", async event => {
@@ -159,6 +245,19 @@
         byId("form-error").classList.add("hidden");
         submit.disabled = true;
         try {
+            if (isTeacherLeaving() && !state.teacherDuties) {
+                throw new Error("Wait for the teacher’s current duties to load before saving.");
+            }
+            const dutyTransfers = replacementPayload();
+            if (dutyTransfers) {
+                if (Object.values(dutyTransfers).some(value => value === null)) {
+                    throw new Error("Select an active replacement for every duty being transferred.");
+                }
+                payload.duty_transfers = dutyTransfers;
+            }
+            if (isTeacherLeaving() && !window.confirm(
+                `Save the replacement assignments and then ${byId("account-name").value.trim()}’s teacher account will become unavailable?`
+            )) return;
             if (id) {
                 await request(`admin/users/${encodeURIComponent(id)}`, "PATCH", payload);
             } else {

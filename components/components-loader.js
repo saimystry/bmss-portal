@@ -322,9 +322,7 @@
         if (user.role === "admission_officer") links.push(["Student Records", "admin-students.php", "fa-user-graduate"]);
         if (["accounts", "admission_officer"].includes(user.role)) links.push(["Fee Challans", "fee-challans.php", "fa-receipt"]);
         if (user.role === "accounts") links.push(
-            ["Monthly Vouchers", "accounts-vouchers.php", "fa-file-invoice-dollar"],
-            ["Reconcile Payments", "accounts-reconciliation.php", "fa-building-columns"],
-            ["Fee Rates & Schedule", "accounts-vouchers.php?view=rates", "fa-calendar-days"]
+            ["Reconcile Payments", "accounts-reconciliation.php", "fa-building-columns"]
         );
         if (["accounts", "hr", "principal"].includes(user.role)) links.push(["Payroll", "staff-payroll.php", "fa-money-check-dollar"]);
         for (const [text, href, icon] of links) {
@@ -525,8 +523,6 @@
                 const shareView = new URLSearchParams(window.location.search).get("share") === "1";
                 const isCurrentPage = canonicalPage(targetPage) === normalizedCurrentPage &&
                     (!curriculumView || targetPage !== "campus-workspace.php" || curriculumView === targetView) &&
-                    (!document.body.dataset.accountsView || targetPage !== "accounts-vouchers.php"
-                        || document.body.dataset.accountsView === (targetParams.get("view") || "register")) &&
                     (!campusPlannerLink || (targetParams.get("share") === "1") === shareView) &&
                     (targetHash ? window.location.hash === `#${targetHash}` : !window.location.hash);
                 link.classList.toggle("active", isCurrentPage);

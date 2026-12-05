@@ -5,9 +5,11 @@ require_once __DIR__ . '/profile-photo.php';
 trait PersonnelController
 {
     private const FAMILY_FIELDS = [
-        'father_name' => 180, 'father_phone' => 40, 'father_occupation' => 150, 'father_email' => 254,
-        'mother_name' => 180, 'mother_phone' => 40, 'mother_occupation' => 150, 'mother_email' => 254,
-        'emergency_name' => 180, 'emergency_relationship' => 80, 'emergency_phone' => 40, 'home_address' => 300,
+        'father_name' => 180, 'father_cnic' => 15, 'father_phone' => 40, 'father_occupation' => 150, 'father_email' => 254,
+        'mother_name' => 180, 'mother_cnic' => 15, 'mother_phone' => 40, 'mother_occupation' => 150, 'mother_email' => 254,
+        'emergency_name_1' => 180, 'emergency_cnic_1' => 15, 'emergency_relationship_1' => 80, 'emergency_phone_1' => 40,
+        'home_address' => 300,
+        'guardian_name' => 180, 'guardian_cnic' => 15, 'guardian_phone' => 40, 'guardian_relationship' => 80, 'guardian_court_order' => 255,
     ];
 
     private function studentManagementSetup(): void
@@ -32,7 +34,8 @@ trait PersonnelController
     private function studentFamilyProfile(int $id): array
     {
         $fields = implode(', ', array_map(static fn ($field) => 'f.' . $field, array_keys(self::FAMILY_FIELDS)));
-        $query = $this->db->prepare("SELECT $fields, EXISTS(SELECT 1 FROM student_photos p WHERE p.student_id = s.id) AS has_photo
+        $query = $this->db->prepare("SELECT $fields, s.father_status, s.mother_status,
+                EXISTS(SELECT 1 FROM student_photos p WHERE p.student_id = s.id) AS has_photo
             FROM students s LEFT JOIN student_family_profiles f ON f.student_id = s.id WHERE s.id = ?");
         $query->execute([$id]);
         $family = $query->fetch();
@@ -45,7 +48,7 @@ trait PersonnelController
     private function studentRecordDetails(int $id): void
     {
         $studentQuery = $this->db->prepare('SELECT id, admission_number, full_name, phone, date_of_birth, gender,
-            guardian_name, guardian_phone, notes, created_at FROM students WHERE id = ?');
+            father_status, mother_status, guardian_name, guardian_phone, notes, created_at FROM students WHERE id = ?');
         $studentQuery->execute([$id]);
         $student = $studentQuery->fetch();
         if (!$student) throw new HttpError(404, 'Student was not found.');
@@ -120,7 +123,10 @@ trait PersonnelController
             if (!array_key_exists($field, $body['family'])) continue;
             $value = $body['family'][$field];
             $values[$field] = str_ends_with($field, '_email')
-                ? $this->profileEmail($value) : $this->nullableString($value, $length);
+                ? $this->profileEmail($value)
+                : (str_contains($field, '_cnic')
+                    ? $this->profileCnic($value)
+                    : (str_contains($field, '_phone') ? $this->profilePhone($value) : $this->nullableString($value, $length)));
         }
         if (!$values) return;
         $fields = array_keys($values);
@@ -131,6 +137,29 @@ trait PersonnelController
             ON DUPLICATE KEY UPDATE $updates")->execute([$id, ...array_values($values)]);
     }
 
+    private function validateStudentFamilySubmission(array $body, string $fatherStatus, string $motherStatus): void
+    {
+        if (!array_key_exists('family', $body)) return;
+        if (!is_array($body['family'])) throw new HttpError(422, 'Family details must be an object.');
+        $family = $body['family'];
+        $required = [];
+        if ($fatherStatus === 'alive') $required += ['father_name' => 180, 'father_phone' => 40];
+        if ($motherStatus === 'alive') $required += ['mother_name' => 180, 'mother_phone' => 40];
+        $required += [
+            'emergency_name_1' => 180,
+            'emergency_relationship_1' => 80,
+            'emergency_phone_1' => 40,
+        ];
+        if ($fatherStatus !== 'alive' && $motherStatus !== 'alive') {
+            $required += ['guardian_name' => 180, 'guardian_phone' => 40, 'guardian_relationship' => 80];
+        }
+        foreach ($required as $field => $length) {
+            if ($this->nullableString($family[$field] ?? null, $length) === null) {
+                throw new HttpError(422, 'Complete the required parent, guardian, and emergency contact details.');
+            }
+        }
+    }
+
     private function profileEmail(mixed $value): ?string
     {
         $email = $this->nullableString($value, 254);
@@ -138,6 +167,25 @@ trait PersonnelController
             throw new HttpError(422, 'Enter a valid email address.');
         }
         return $email;
+    }
+
+    private function profilePhone(mixed $value): ?string
+    {
+        $phone = $this->nullableString($value, 40);
+        if ($phone !== null && !preg_match('/^03[0-9]{9}$/D', $phone)) {
+            throw new HttpError(422, 'Enter an 11-digit Pakistan mobile number beginning with 03, without spaces or punctuation.');
+        }
+        return $phone;
+    }
+
+    private function profileCnic(mixed $value): ?string
+    {
+        $cnic = $this->nullableString($value, 15);
+        if ($cnic === null) return null;
+        if (!preg_match('/^(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])$/D', $cnic)) {
+            throw new HttpError(422, 'Enter a 13-digit CNIC, with or without the standard hyphens.');
+        }
+        return str_replace('-', '', $cnic);
     }
 
     private function staffProfiles(string $method, array $parts): void

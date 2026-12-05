@@ -18,6 +18,12 @@
         return node;
     };
     const value = input => input == null || input === "" ? "—" : String(input);
+    const formatCnic = input => {
+        const digits = String(input ?? "").replace(/\D/g, "");
+        return digits.length === 13
+            ? `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`
+            : value(input);
+    };
     const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
     const formatPercent = input => input === null ? "—" : input.toFixed(1) + "%";
     const statusLabel = status => ({
@@ -57,20 +63,25 @@
     const renderProfile = ({ student, family, previous_admission_numbers: numbers }) => {
         const groups = element("div", "", "student-details-groups");
         const parent = (label, prefix) => group(label, [
-            ["Name", family[prefix + "_name"]], ["Phone", family[prefix + "_phone"]],
+            ["Name", family[prefix + "_name"]], ["CNIC", formatCnic(family[prefix + "_cnic"])],
+            ["Phone", family[prefix + "_phone"]],
             ["Occupation", family[prefix + "_occupation"]], ["Email", family[prefix + "_email"]]
         ]);
         groups.append(
             group("Student information", [
                 ["Admission number", student.admission_number], ["Previous numbers", numbers.join(", ")],
                 ["Date of birth", student.date_of_birth], ["Gender", student.gender], ["Phone", student.phone],
+                ["Father status", student.father_status], ["Mother status", student.mother_status],
                 ["Home address", family.home_address], ["Record created", student.created_at?.slice(0, 10)],
                 ["Notes", student.notes]
             ]),
             group("Guardian and emergency contact", [
                 ["Guardian", student.guardian_name], ["Guardian phone", student.guardian_phone],
-                ["Emergency contact", family.emergency_name], ["Relationship", family.emergency_relationship],
-                ["Emergency phone", family.emergency_phone]
+                ["Guardian CNIC", formatCnic(family.guardian_cnic)],
+                ["Guardian relationship", family.guardian_relationship],
+                ["Emergency contact", family.emergency_name_1], ["Emergency contact CNIC", formatCnic(family.emergency_cnic_1)],
+                ["Relationship", family.emergency_relationship_1],
+                ["Emergency phone", family.emergency_phone_1]
             ]),
             parent("Father", "father"), parent("Mother", "mother")
         );

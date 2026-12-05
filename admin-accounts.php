@@ -56,5 +56,29 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'page
     <label class="account-workspace-option"><input type="checkbox" name="workspace" value="accounts"> <span>Accounts</span></label>
     <label class="account-workspace-option"><input type="checkbox" name="workspace" value="hr"> <span>HR</span></label>
   </div>
-</fieldset><label class="block text-sm font-semibold">Temporary password<input id="account-password" type="password" minlength="4" maxlength="4096" autocomplete="new-password" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal"><span id="password-hint" class="mt-1 block text-xs font-normal text-bmjs-muted">Required for a new user. Leave blank when editing unless resetting the password.</span></label><label class="flex items-center gap-2 text-sm"><input id="account-active" type="checkbox" checked> User is active</label><div id="form-error" class="hidden text-sm text-red-700" role="alert"></div><div class="flex justify-end gap-2"><button id="cancel-dialog" type="button" class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold">Cancel</button><button type="submit" class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white">Save user</button></div></form></dialog>
+</fieldset>
+<label class="block text-sm font-semibold">Temporary password<input id="account-password" type="password" minlength="4" maxlength="4096" autocomplete="new-password" class="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal"><span id="password-hint" class="mt-1 block text-xs font-normal text-bmjs-muted">Required for a new user. Leave blank when editing unless resetting the password.</span></label>
+<label class="flex items-center gap-2 text-sm"><input id="account-active" type="checkbox" checked> User is active</label>
+<fieldset id="teacher-exit-transfer" hidden class="account-workspaces">
+  <legend>Transfer active teacher duties</legend>
+  <p id="teacher-duty-summary">Loading current subject, HRT, and subject-lead duties…</p>
+  <label class="account-workspace-option"><input id="transfer-one-teacher" type="checkbox" checked> <span>Use one replacement for all duties</span></label>
+  <div id="transfer-shared-group" class="mt-3">
+    <label class="block text-sm font-semibold">Replacement teacher
+      <select id="transfer-shared-teacher" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select>
+    </label>
+  </div>
+  <div id="transfer-per-duty" hidden class="mt-3 grid gap-3">
+    <label class="block text-sm font-semibold">Subject assignments replacement
+      <select id="transfer-subject-teacher" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select>
+    </label>
+    <label class="block text-sm font-semibold">HRT replacement
+      <select id="transfer-hrt-teacher" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select>
+    </label>
+    <label class="block text-sm font-semibold">Subject-lead replacement
+      <select id="transfer-lead-teacher" class="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 font-normal"></select>
+    </label>
+  </div>
+</fieldset>
+<div id="form-error" class="hidden text-sm text-red-700" role="alert"></div><div class="flex justify-end gap-2"><button id="cancel-dialog" type="button" class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold">Cancel</button><button type="submit" class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white">Save user</button></div></form></dialog>
 <script src="components/components-loader.js?v=<?= filemtime(__DIR__ . "/components/components-loader.js") ?>"></script><script src="components/admin-accounts.js?v=<?= filemtime(__DIR__ . '/components/admin-accounts.js') ?>"></script></body></html>

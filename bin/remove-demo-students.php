@@ -11,30 +11,31 @@ if (PHP_SAPI !== 'cli') {
 try {
     $db = Database::connection();
     
-    // Patterns to match demo students
-    $patterns = [
-        'ADM-2026-%',      // New mock students
-        'DEMO-2026-%',     // Original demo students
+    // Keep mock records selectable after admission numbers follow the current format.
+    $selectors = [
+        ['admission_number', 'ADM-2026-%'],
+        ['admission_number', 'DEMO-2026-%'],
+        ['notes', 'Fictional record for local testing%'],
     ];
     
     $db->beginTransaction();
     
     try {
-        foreach ($patterns as $pattern) {
+        foreach ($selectors as [$column, $pattern]) {
             // Find student IDs matching pattern
-            $stmt = $db->prepare('SELECT id, admission_number FROM students WHERE admission_number LIKE ?');
+            $stmt = $db->prepare("SELECT id, admission_number FROM students WHERE $column LIKE ?");
             $stmt->execute([$pattern]);
             $students = $stmt->fetchAll();
             
             if (empty($students)) {
-                echo "No students found matching pattern: $pattern\n";
+                echo "No students found matching $column pattern: $pattern\n";
                 continue;
             }
             
             $ids = array_column($students, 'id');
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             
-            echo "Deleting " . count($ids) . " students matching $pattern:\n";
+            echo "Deleting " . count($ids) . " students matching $column pattern $pattern:\n";
             foreach ($students as $s) {
                 echo "  - {$s['admission_number']} (ID: {$s['id']})\n";
             }
@@ -106,18 +107,7 @@ try {
                 )
             ");
             
-            // 12. monthly_fee_vouchers
-            $executeDelete("DELETE FROM monthly_fee_vouchers WHERE student_id IN ($placeholders)");
-            
-            // 13. monthly_fee_payments (via voucher)
-            $executeDelete("
-                DELETE FROM monthly_fee_payments 
-                WHERE voucher_id IN (
-                    SELECT id FROM monthly_fee_vouchers WHERE student_id IN ($placeholders)
-                )
-            ");
-            
-            // 14. students (last)
+            // 12. students (last)
             $executeDelete("DELETE FROM students WHERE id IN ($placeholders)");
             
             echo "  Deleted successfully\n";
