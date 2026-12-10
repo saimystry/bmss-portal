@@ -87,6 +87,11 @@
         const matches = rows.filter(row => (!filter || filter === row.status) &&
             [row.full_name, row.application_number, row.contact_name, row.contact_phone].join(" ").toLocaleLowerCase().includes(search));
         byId("rows").replaceChildren();
+        if (!matches.length) {
+            const empty = byId("rows").insertRow().insertCell();
+            empty.colSpan = 6;
+            empty.textContent = rows.length ? "No applications match. Try another name or status." : "No applications yet. Select New application to get started.";
+        }
         for (const row of matches) {
             const tr = byId("rows").insertRow();
             tr.insertCell().append(node("strong", row.full_name), node("p", row.application_number, "text-xs text-bmjs-muted"));

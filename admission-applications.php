@@ -13,10 +13,12 @@ require_once __DIR__ . '/app/page-guard.php';
     <link rel="stylesheet" href="assets/css/student-details.css?v=<?=filemtime(__DIR__.'/assets/css/student-details.css')?>">
     <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
 </head>
-<body class="portal-workspace" data-portal-role="campus">
+<body class="portal-workspace office-workspace" data-portal-role="campus">
 <div id="sidebar-component"></div><div class="main-wrapper"><main class="planner-main">
     <header class="office-hero"><div><p>Admissions</p><h1>Applications</h1><p>Review applicants, verify documents and coordinate the first challan.</p></div><button id="app-new" class="planner-button" type="button">New application</button></header>
+    <?php require __DIR__.'/components/office-navigation.php'; ?>
     <div id="app-metrics" class="office-metrics" aria-label="Application pipeline"></div>
     <section class="planner-panel" aria-labelledby="app-list-title">
         <h2 id="app-list-title" class="font-heading text-xl font-bold">Application register</h2>

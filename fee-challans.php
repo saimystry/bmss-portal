@@ -15,8 +15,10 @@ $isAdmissions = $user['role'] === 'admission_officer';
     <link rel="stylesheet" href="assets/css/planners.css?v=<?= filemtime(__DIR__ . '/assets/css/planners.css') ?>">
     <link rel="stylesheet" href="assets/css/student-details.css?v=<?= filemtime(__DIR__ . '/assets/css/student-details.css') ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
+    <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
 </head>
-<body class="portal-workspace" data-portal-role="<?= $isAccounts || $isAdmissions ? 'campus' : 'admin' ?>" data-fee-role="<?= htmlspecialchars($user['role']) ?>">
+<body class="portal-workspace office-workspace" data-portal-role="<?= $isAccounts || $isAdmissions ? 'campus' : 'admin' ?>" data-fee-role="<?= htmlspecialchars($user['role']) ?>">
     <div id="sidebar-component"></div>
     <div class="main-wrapper">
         <main class="planner-main">
@@ -29,10 +31,11 @@ $isAdmissions = $user['role'] === 'admission_officer';
                 </div>
                 <?php if (!$isAccounts): ?><a class="planner-button planner-button-secondary" href="admin-students.php">Open student records</a><?php endif; ?>
             </header>
+            <?php require __DIR__.'/components/office-navigation.php'; ?>
             <section class="planner-panel" aria-labelledby="fee-queue-title">
-                <h2 id="fee-queue-title" class="font-heading text-xl font-bold">Challan queue</h2>
-                <button id="fee-export" class="planner-button" type="button">Export CSV</button>
-                <form id="fee-search-form" class="mt-3 flex flex-wrap items-end gap-3">
+                <div class="office-panel-heading"><div><h2 id="fee-queue-title">Challan queue</h2><p>Find a challan to review its balance and payment history.</p></div>
+                <button id="fee-export" class="planner-button planner-button-secondary" type="button"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Export CSV</button></div>
+                <form id="fee-search-form" class="office-search-bar">
                     <label class="block text-sm font-semibold">Status
                         <select id="fee-filter" class="mt-1 block rounded-xl border border-gray-200 bg-white px-3 py-2 font-normal">
                             <option value="">All statuses</option><option value="awaiting_accounts">Awaiting Accounts</option>

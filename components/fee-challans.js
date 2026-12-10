@@ -45,6 +45,11 @@
             if (sequence !== listRequest) return;
             const rows = byId("rows");
             rows.replaceChildren();
+            if (!challans.length) {
+                const empty = rows.insertRow().insertCell();
+                empty.colSpan = 6;
+                empty.textContent = "No challans match. Try another search or status filter.";
+            }
             for (const challan of challans) {
                 const row = rows.insertRow();
                 for (const text of [

@@ -3,8 +3,16 @@
     const defaultPreferences = { theme: "light", fontSize: "standard", reduceMotion: false };
     const canonicalPage = page => page.replace(/\.html$/i, ".php");
     const configureResponsiveLayout = (sidebar, toggleButton) => {
-        const header = document.querySelector('.main-wrapper > header');
         const wrapper = document.querySelector('.main-wrapper');
+        let header = wrapper?.querySelector(':scope > header');
+        if (!header && wrapper && document.body.classList.contains('office-workspace')) {
+            header = document.createElement('header');
+            header.className = 'office-topbar';
+            const name = document.createElement('span');
+            name.textContent = 'Benchmark School System · Westridge Campus';
+            header.append(name);
+            wrapper.prepend(header);
+        }
         if (!header || !sidebar || !toggleButton) return;
         const mobile = window.matchMedia('(max-width: 1023px)');
         const menu = document.createElement('button');
@@ -322,6 +330,7 @@
         if (user.role === "admission_officer") links.push(["Student Records", "admin-students.php", "fa-user-graduate"]);
         if (["accounts", "admission_officer"].includes(user.role)) links.push(["Fee Challans", "fee-challans.php", "fa-receipt"]);
         if (user.role === "accounts") links.push(
+            ["Fee Structure", "fee-structure.php", "fa-list-check"],
             ["Reconcile Payments", "accounts-reconciliation.php", "fa-building-columns"]
         );
         if (["accounts", "hr", "principal"].includes(user.role)) links.push(["Payroll", "staff-payroll.php", "fa-money-check-dollar"]);

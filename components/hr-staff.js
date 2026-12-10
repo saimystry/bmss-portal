@@ -83,6 +83,11 @@
             row.insertCell().append(edit);
             for (const cell of row.cells) cell.className = "p-3";
         }
+        if (!matches.length) {
+            const empty = byId("staff-rows").insertRow().insertCell();
+            empty.colSpan = 4;
+            empty.textContent = "No staff members match. Try a different name, username, or role.";
+        }
         status.textContent = matches.length ? `${matches.length} of ${directory.length} staff members` : "No staff members match this search.";
     };
 

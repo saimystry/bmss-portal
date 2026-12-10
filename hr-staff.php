@@ -18,8 +18,9 @@ require_once __DIR__ . '/app/page-guard.php';
         #staff-dialog::backdrop { background: #211831bb; }
         #staff-photo-preview { width: 5rem; height: 5rem; object-fit: cover; border-radius: .75rem; }
     </style>
+    <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
 </head>
-<body class="portal-workspace" data-portal-role="campus">
+<body class="portal-workspace office-workspace" data-portal-role="campus">
     <div id="sidebar-component"></div>
     <div class="main-wrapper">
         <main class="planner-main">
@@ -31,13 +32,14 @@ require_once __DIR__ . '/app/page-guard.php';
                     <p class="mt-1 text-sm text-bmjs-muted">Manage staff contact details, profile pictures, qualifications, and professional experience.</p>
                 </div>
             </header>
+            <?php require __DIR__.'/components/office-navigation.php'; ?>
             <section class="planner-panel" aria-labelledby="staff-directory">
                 <h2 id="staff-directory" class="font-heading text-xl font-bold">Staff directory</h2>
                 <label class="mt-3 block text-sm font-semibold">Search staff
                     <input id="staff-search" type="search" placeholder="Name, username, or role" class="mt-1 block w-full rounded-xl border border-gray-200 px-3 py-2 font-normal">
                 </label>
                 <p id="staff-status" class="mt-3 text-sm text-bmjs-muted" role="status">Loading staff…</p>
-                <div class="mt-2 overflow-x-auto">
+                <div class="office-table-wrap">
                     <table class="w-full text-left text-sm">
                         <thead class="bg-gray-50"><tr><th scope="col" class="p-3">Staff member</th><th scope="col" class="p-3">Role</th><th scope="col" class="p-3">Sign-in status</th><th scope="col" class="p-3"><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody id="staff-rows" class="divide-y divide-gray-100"></tbody>

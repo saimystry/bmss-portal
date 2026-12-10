@@ -1,0 +1,12 @@
+ALTER TABLE monthly_fee_rates ADD COLUMN registration_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE monthly_fee_rates ADD COLUMN arrears_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE monthly_fee_rates ADD COLUMN adjustment_minor INT NOT NULL DEFAULT 0;
+ALTER TABLE monthly_fee_rates ADD COLUMN fine_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE monthly_fee_rates ADD COLUMN revision CHAR(32) NOT NULL DEFAULT '';
+ALTER TABLE section_fee_rates ADD COLUMN registration_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN ict_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN lms_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN arrears_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN adjustment_minor INT NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN fine_minor INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE section_fee_rates ADD COLUMN revision CHAR(32) NOT NULL DEFAULT '';

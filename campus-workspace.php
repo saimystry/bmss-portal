@@ -6,6 +6,7 @@ $roleLabel = Auth::CAMPUS_STAFF_ROLES[$user['role']];
 $isCurriculum = $user['role'] === 'curriculum_team';
 $isAdmissions = $user['role'] === 'admission_officer';
 $isAccounts = $user['role'] === 'accounts';
+$isOffice = in_array($user['role'], ['accounts', 'admission_officer', 'hr'], true);
 $curriculumPages = [
     'overview' => 'Curriculum Overview',
     'coverage' => 'Planner Coverage',
@@ -37,8 +38,9 @@ $descriptions = [
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap">
     <?php endif; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <?php if ($isOffice): ?><link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>"><?php endif; ?>
 </head>
-<body class="portal-workspace<?= $isCurriculum ? ' curriculum-workspace' : '' ?>" data-portal-role="campus"<?= $isCurriculum ? ' data-curriculum-view="' . $curriculumView . '"' : '' ?>>
+<body class="portal-workspace<?= $isCurriculum ? ' curriculum-workspace' : '' ?><?= $isOffice ? ' office-workspace' : '' ?>" data-portal-role="campus"<?= $isCurriculum ? ' data-curriculum-view="' . $curriculumView . '"' : '' ?>>
 <div id="sidebar-component"></div>
 <div class="main-wrapper">
 
@@ -138,14 +140,15 @@ $descriptions = [
                 <div><p class="text-sm font-semibold text-bmjs-muted">Westridge Campus</p><h1 class="font-heading text-3xl font-bold">Admissions Dashboard</h1><p id="admissions-year" class="text-sm text-bmjs-muted"></p></div>
                 <a href="admin-students.php" class="planner-button ml-auto">Open student records</a>
             </header>
-            <nav class="mt-3 flex flex-wrap gap-2" aria-label="Admission fee queues">
+            <?php require __DIR__.'/components/office-navigation.php'; ?>
+            <nav class="office-queue-links" aria-label="Admission fee queues">
                 <a href="admission-applications.php" class="planner-button">Applications</a>
                 <a href="fee-challans.php?status=awaiting_accounts" class="planner-button planner-button-secondary">Awaiting Accounts</a>
                 <a href="fee-challans.php?status=ready" class="planner-button planner-button-secondary">Ready to enroll</a>
             </nav>
             <section class="planner-panel" aria-labelledby="admissions-search-title">
                 <h2 id="admissions-search-title" class="font-heading text-xl font-bold">Global search</h2>
-                <form id="admissions-search-form" class="mt-3 flex flex-wrap items-end gap-3" role="search">
+                <form id="admissions-search-form" class="office-search-bar" role="search">
                     <label class="block min-w-0 flex-1 text-sm font-semibold">Find a student or application
                         <input id="admissions-search" type="search" minlength="2" maxlength="100" autocomplete="off" required placeholder="Name, admission or application number, or phone" class="mt-1 block w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal">
                     </label>
@@ -155,14 +158,14 @@ $descriptions = [
                 <ul id="admissions-search-results" class="divide-y divide-gray-100"></ul>
             </section>
             <p id="admissions-dashboard-status" class="mt-3 text-sm text-bmjs-muted" role="status">Loading admissions activity…</p>
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="office-columns">
                 <section class="planner-panel" aria-labelledby="admissions-snapshot-title">
                     <h2 id="admissions-snapshot-title" class="font-heading text-xl font-bold">Admissions snapshot</h2>
                     <p id="admissions-period" class="mt-1 text-sm text-bmjs-muted"></p>
-                    <dl class="mt-4 grid gap-2 sm:grid-cols-3">
-                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3"><dt class="text-xs font-semibold text-bmjs-muted">New records this month</dt><dd id="admissions-new" class="mt-1 font-heading text-2xl font-bold">—</dd></div>
-                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3"><dt class="text-xs font-semibold text-bmjs-muted">Currently enrolled</dt><dd id="admissions-enrolled" class="mt-1 font-heading text-2xl font-bold">—</dd></div>
-                        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3"><dt class="text-xs font-semibold text-bmjs-muted">Transfers or SOR this month</dt><dd id="admissions-departures" class="mt-1 font-heading text-2xl font-bold">—</dd></div>
+                    <dl class="office-stats">
+                        <div class="office-stat"><dt>New records this month</dt><dd id="admissions-new">—</dd></div>
+                        <div class="office-stat"><dt>Currently enrolled</dt><dd id="admissions-enrolled">—</dd></div>
+                        <div class="office-stat"><dt>Transfers or SOR this month</dt><dd id="admissions-departures">—</dd></div>
                     </dl>
                     <h3 class="mt-5 text-sm font-semibold">Current placement by class</h3>
                     <p id="admissions-class-empty" class="mt-2 text-sm text-bmjs-muted"></p>
@@ -184,13 +187,14 @@ $descriptions = [
                 <div><p>Westridge Campus</p><h1>Accounts Dashboard</h1><p id="accounts-month">Fee collection, reconciliation, and payroll</p></div>
                 <a class="planner-button" href="accounts-reconciliation.php"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Reconcile payments</a>
             </header>
+            <?php require __DIR__.'/components/office-navigation.php'; ?>
             <p id="accounts-status" class="my-3 text-sm text-bmjs-muted" role="status">Loading accounts activity…</p>
             <div class="accounts-metrics">
                 <a href="fee-challans.php?status=awaiting_accounts"><span>Admission challans awaiting issue</span><strong id="accounts-awaiting">—</strong></a>
                 <a href="fee-challans.php?status=outstanding"><span>Admission challans outstanding</span><strong id="accounts-admission-outstanding">—</strong></a>
                 <a href="fee-challans.php?status=paid"><span>Admission challans paid</span><strong id="accounts-admission-paid">—</strong></a>
             </div>
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="office-columns">
                 <section class="planner-panel" aria-labelledby="collection-title">
                     <h2 id="collection-title" class="font-heading text-xl font-bold">Fees</h2>
                     <dl class="accounts-job-list">
@@ -210,6 +214,14 @@ $descriptions = [
                     <article class="office-block"><h3>Payroll drafts <span id="accounts-payroll-mode" class="office-badge"></span></h3><p id="accounts-payroll-job" class="office-note"></p><a class="text-sm font-semibold text-bmjs-maroon underline" href="staff-payroll.php#payroll-schedule">Payroll schedule</a></article>
                 </div>
             </section>
+        <?php elseif ($user['role'] === 'hr'): ?>
+            <header class="office-hero"><div><p>Westridge Campus · Human Resources</p><h1>HR Overview</h1><p>Keep staff information current and review monthly salary sheets.</p></div><a class="planner-button" href="hr-staff.php"><i class="fa-solid fa-address-card" aria-hidden="true"></i> Open staff directory</a></header>
+            <?php require __DIR__.'/components/office-navigation.php'; ?>
+            <div class="office-quick-grid">
+                <a class="office-quick-card" href="hr-staff.php"><span class="office-quick-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><div><h2>Staff profiles</h2><p>Find staff members and update contact information, qualifications, experience, and profile pictures.</p><span>Manage staff profiles <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div></a>
+                <a class="office-quick-card" href="staff-payroll.php"><span class="office-quick-icon"><i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i></span><div><h2>Monthly payroll</h2><p>View salary sheets shared with HR, including review status, salary breakdowns, and payment progress.</p><span>View salary sheets <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span></div></a>
+            </div>
+            <p class="office-intro"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Salary preparation and payment recording are managed by Accounts. HR can view the salary sheets shared with this workspace.</p>
         <?php else: ?>
             <img src="img/logo.png?v=bmss-westridge" width="64" alt="">
             <p class="mt-4 text-sm text-bmjs-muted">Benchmark School System · Westridge Campus</p>

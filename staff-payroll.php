@@ -13,14 +13,16 @@ $accounts = $user['role'] === 'accounts';
     <link rel="stylesheet" href="assets/css/student-details.css?v=<?=filemtime(__DIR__.'/assets/css/student-details.css')?>">
     <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
 </head>
-<body class="portal-workspace" data-portal-role="campus" data-payroll-role="<?=htmlspecialchars($user['role'])?>" data-payroll-user="<?=(int)$user['id']?>">
+<body class="portal-workspace office-workspace" data-portal-role="campus" data-payroll-role="<?=htmlspecialchars($user['role'])?>" data-payroll-user="<?=(int)$user['id']?>">
 <div id="sidebar-component"></div><div class="main-wrapper"><main class="planner-main">
     <header class="office-hero"><div><p><?= $accounts ? 'Accounts' : htmlspecialchars(Auth::ROLE_LABELS[$user['role']]) ?></p><h1>Staff Payroll</h1>
         <p><?= $accounts ? 'Maintain salary records, prepare monthly pay, and record payments after review.' : 'View monthly salary sheets shared with your workspace.' ?></p></div></header>
+    <?php require __DIR__.'/components/office-navigation.php'; ?>
     <p id="payroll-status" class="my-3 text-sm text-bmjs-muted" role="status"></p>
     <?php if ($accounts): ?>
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="office-columns">
         <section class="planner-panel" aria-labelledby="payroll-salary-title"><h2 id="payroll-salary-title" class="font-heading text-xl font-bold">Salary history</h2>
             <form id="payroll-salary" class="planner-form">
                 <div class="office-form-grid"><label>Staff member<select name="employee_id" required></select></label>

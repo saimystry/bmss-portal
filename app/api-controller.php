@@ -13,6 +13,7 @@ require_once __DIR__ . '/accounts-reconciliation.php';
 require_once __DIR__ . '/accounts-automation.php';
 require_once __DIR__ . '/fee-exports.php';
 require_once __DIR__ . '/rate-limiter.php';
+require_once __DIR__ . '/fee-structure.php';
 
 final class ApiController
 {
@@ -27,6 +28,7 @@ final class ApiController
     use AccountsReconciliation;
     use AccountsAutomation;
     use FeeExports;
+    use FeeStructure;
     private PDO $db;
     private StudentExceptions $exceptions;
     private RateLimiter $rateLimiter;
@@ -68,6 +70,7 @@ final class ApiController
             'students' => $this->students($method, $parts),
             'staff-profiles' => $this->staffProfiles($method, $parts),
             'fee-challans' => $this->admissionFeeChallans($method, $parts),
+            'fee-structure' => $this->feeStructure($method, $parts),
             'applications' => $this->admissionApplications($method, $parts),
             'payroll' => $this->payroll($method, $parts),
             'accounts-reconciliation' => $this->accountsReconciliation($method, $parts),

@@ -45,6 +45,7 @@ $allowedRoles = match ($page) {
     'hr-staff.php' => ['hr'],
     'admission-applications.php' => ['admission_officer'],
     'accounts-reconciliation.php' => ['accounts'],
+    'fee-structure.php' => ['accounts'],
     'staff-payroll.php' => ['accounts', 'hr', 'principal'],
     'fee-challans.php' => ['accounts', 'admission_officer', 'admin', 'super_admin'],
     'analytics.php' => ['teacher', 'admin', 'super_admin'],
