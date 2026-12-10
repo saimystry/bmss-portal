@@ -265,12 +265,12 @@
     const updateGuardianVisibility = () => {
         const fatherAlive = fatherStatus.value === "alive";
         const motherAlive = motherStatus.value === "alive";
-        const showGuardian = !fatherAlive && !motherAlive;
+        const showGuardian = !fatherAlive || !motherAlive;
         guardianFieldset.hidden = !showGuardian;
         const guardianInputs = guardianFieldset.querySelectorAll("input");
         guardianInputs.forEach(input => {
             const field = input.dataset.familyField;
-            input.required = showGuardian && field !== "guardian_court_order";
+            input.required = showGuardian && ["guardian_name", "guardian_phone", "guardian_relationship"].includes(field);
             input.disabled = !showGuardian;
         });
         const fatherInputs = fatherFieldset.querySelectorAll("input");
@@ -861,7 +861,7 @@
                 [""],
                 ["NOTES:"],
                 ["• The single emergency contact is always required"],
-                ["• Legal Guardian ONLY needed when both parents are unavailable"],
+                ["• Legal guardian name, phone and relationship are required when either parent is unavailable"],
                 ["• All phone/email fields stored as text to preserve formatting"],
                 ["• Class and Section must match an active class/section in catalog"],
                 ["• Admission numbers already used cannot be reused (even for deleted students)"],

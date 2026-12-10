@@ -15,8 +15,10 @@ $isAdmissions = $user['role'] === 'admission_officer';
 <link rel="stylesheet" href="assets/css/responsive.css?v=bmss-westridge">
 <link rel="stylesheet" href="assets/css/student-details.css?v=<?= filemtime(__DIR__ . '/assets/css/student-details.css') ?>">
 <?php if ($isAdmissions): ?><link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>"><?php endif; ?>
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/admissions-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/admissions-workspace.css')?>">
 </head>
-<body class="antialiased<?= $isAdmissions ? ' office-workspace office-students' : '' ?>" data-portal-role="<?= $isAdmissions ? 'campus' : 'admin' ?>"<?= $isAdmissions ? ' data-student-admissions="true"' : '' ?>>
+<body class="antialiased<?= $isAdmissions ? ' office-workspace office-students admissions-ui' : '' ?>" data-portal-role="<?= $isAdmissions ? 'campus' : 'admin' ?>"<?= $isAdmissions ? ' data-student-admissions="true"' : '' ?>>
     <div id="sidebar-component"></div><div class="main-wrapper">
         <header class="sticky top-0 z-40 flex h-20 items-center justify-between border-b border-gray-200/60 bg-bmjs-bg/90 px-6 backdrop-blur-md lg:px-8"><div><p class="text-xs font-bold uppercase tracking-wider text-bmjs-muted"><?= $isAdmissions ? 'Admissions workspace' : 'Admin workspace' ?></p><p class="font-semibold">Student Management</p></div><a href="<?= $isAdmissions ? 'campus-workspace.php' : 'admin-dashboard.php' ?>" class="text-sm font-bold text-bmjs-maroon hover:underline">Dashboard</a></header>
         <main class="<?= $isAdmissions ? 'office-main' : 'mx-auto w-full max-w-7xl flex-1 p-5 lg:p-8' ?>">
@@ -128,7 +130,7 @@ $isAdmissions = $user['role'] === 'admission_officer';
                         </fieldset>
                     </div>
                     <fieldset class="student-parent-fieldset student-guardian-fieldset" id="guardian-fieldset" hidden>
-                        <legend>Legal guardian <span class="required-mark">Required when both parents are unavailable</span></legend>
+                        <legend>Legal guardian <span class="required-mark">Required when either parent is unavailable</span></legend>
                         <div class="student-form-grid student-form-grid-four">
                             <label class="student-form-label">Name <span class="required-mark">*</span><input data-family-field="guardian_name" maxlength="180"></label>
                             <label class="student-form-label">CNIC <span class="optional-mark">Optional</span><input data-family-field="guardian_cnic" type="text" inputmode="numeric" pattern="(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])" maxlength="15" placeholder="12345-1234567-1" title="Enter 13 digits, with or without the standard hyphens." autocomplete="off"></label>

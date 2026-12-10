@@ -150,7 +150,7 @@ trait PersonnelController
             'emergency_relationship_1' => 80,
             'emergency_phone_1' => 40,
         ];
-        if ($fatherStatus !== 'alive' && $motherStatus !== 'alive') {
+        if ($fatherStatus !== 'alive' || $motherStatus !== 'alive') {
             $required += ['guardian_name' => 180, 'guardian_phone' => 40, 'guardian_relationship' => 80];
         }
         foreach ($required as $field => $length) {

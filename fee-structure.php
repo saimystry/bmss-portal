@@ -14,10 +14,11 @@ require_once __DIR__.'/app/page-guard.php';
     <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
     <link rel="stylesheet" href="assets/css/fee-structure.css?v=<?=filemtime(__DIR__.'/assets/css/fee-structure.css')?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
 </head>
-<body class="portal-workspace office-workspace" data-portal-role="campus">
+<body class="portal-workspace office-workspace accounts-ui" data-portal-role="campus">
 <div id="sidebar-component"></div><div class="main-wrapper"><main class="planner-main">
-    <header class="office-hero"><div><p>Accounts</p><h1>Fee Structure</h1><p>Set every fee component by month, class, and section.</p></div></header>
+    <header class="office-hero"><div><p>Accounts</p><h1>Fee Structure</h1><p>Set every fee component by month, class, and section.</p></div><a href="accounts-reconciliation.php" class="planner-button">Apply fees to students</a></header>
     <?php require __DIR__.'/components/office-navigation.php'; ?>
     <p id="structure-status" role="status" aria-live="polite">Loading fee structures…</p>
     <section class="planner-panel" aria-labelledby="structure-scope-title">
@@ -51,3 +52,4 @@ require_once __DIR__.'/app/page-guard.php';
 <script src="components/components-loader.js?v=<?=filemtime(__DIR__.'/components/components-loader.js')?>"></script>
 <script src="components/fee-structure.js?v=<?=filemtime(__DIR__.'/components/fee-structure.js')?>"></script>
 </body></html>
+

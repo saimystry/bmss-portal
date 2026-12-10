@@ -14,6 +14,7 @@ require_once __DIR__ . '/accounts-automation.php';
 require_once __DIR__ . '/fee-exports.php';
 require_once __DIR__ . '/rate-limiter.php';
 require_once __DIR__ . '/fee-structure.php';
+require_once __DIR__ . '/student-fee-register.php';
 
 final class ApiController
 {
@@ -29,6 +30,7 @@ final class ApiController
     use AccountsAutomation;
     use FeeExports;
     use FeeStructure;
+    use StudentFeeRegister;
     private PDO $db;
     private StudentExceptions $exceptions;
     private RateLimiter $rateLimiter;
@@ -64,6 +66,7 @@ final class ApiController
             $this->rateLimiter->checkLimit($identifier, 100, 60); // 100 requests per minute per user per resource
         }
         match ($resource) {
+            'student-fees' => $this->studentFeeRegister($method, $parts),
             'planners' => $this->planners($method, $parts),
             'bootstrap' => $this->bootstrap($method),
             'school' => $this->school($method, $parts),
@@ -5765,9 +5768,9 @@ final class ApiController
                     || ($motherStatus === 'alive' && ($motherName === null || $motherPhone === null))) {
                     throw new HttpError(422, 'Name and phone are required for each parent marked alive.');
                 }
-                if ($fatherStatus !== 'alive' && $motherStatus !== 'alive'
+                if (($fatherStatus !== 'alive' || $motherStatus !== 'alive')
                     && ($guardianName === null || $guardianPhone === null || $guardianRelationship === null)) {
-                    throw new HttpError(422, 'Guardian name, phone, and relationship are required when both parents are unavailable.');
+                    throw new HttpError(422, 'Guardian name, phone, and relationship are required when either parent is unavailable.');
                 }
                 $homeAddress = $this->nullableString($row['home_address'] ?? null, 300);
 

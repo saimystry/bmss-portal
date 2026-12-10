@@ -331,7 +331,7 @@
         if (["accounts", "admission_officer"].includes(user.role)) links.push(["Fee Challans", "fee-challans.php", "fa-receipt"]);
         if (user.role === "accounts") links.push(
             ["Fee Structure", "fee-structure.php", "fa-list-check"],
-            ["Reconcile Payments", "accounts-reconciliation.php", "fa-building-columns"]
+            ["Fee Register", "accounts-reconciliation.php", "fa-building-columns"]
         );
         if (["accounts", "hr", "principal"].includes(user.role)) links.push(["Payroll", "staff-payroll.php", "fa-money-check-dollar"]);
         for (const [text, href, icon] of links) {

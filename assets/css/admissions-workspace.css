@@ -1,0 +1,128 @@
+/* Admissions presentation. Existing forms, permissions and workflow stay intact. */
+.admissions-ui{font-family:Inter,Arial,sans-serif}
+.admissions-ui .office-main{max-width:1540px;padding:38px clamp(20px,3vw,48px) 64px}
+.admissions-ui .main-wrapper>header{display:none}
+.admissions-ui .office-main>section:first-child{align-items:center;margin-bottom:26px}
+.admissions-ui h1{font-size:clamp(26px,2.5vw,36px);letter-spacing:-.045em;line-height:1.15}
+.admissions-ui .admissions-summary{margin-bottom:24px}
+.admissions-ui .admissions-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.admissions-ui .admissions-section-title h2{font-size:14px;font-weight:650;letter-spacing:0}
+.admissions-ui .admissions-section-title p{font-size:12px;color:#81768e}
+.admissions-ui .office-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:0}
+.admissions-ui .office-stat{position:relative;padding:22px 24px;background:#fff;border:1px solid #e9e5ef;border-radius:14px;box-shadow:0 4px 16px #29213703}
+.admissions-ui .office-stat:after{content:"";position:absolute;right:22px;top:24px;width:9px;height:9px;border-radius:50%;background:#9981b8;box-shadow:0 0 0 5px #f4eff9}
+.admissions-ui .office-stat:nth-child(2):after{background:#4b967d;box-shadow:0 0 0 5px #eef7f3}
+.admissions-ui .office-stat:nth-child(3):after{background:#c1995d;box-shadow:0 0 0 5px #fbf5ec}
+.admissions-ui .office-stat dt{font-size:12px;color:#766b83;padding-right:16px}
+.admissions-ui .office-stat dd{font-size:34px;font-weight:750;line-height:1.15;letter-spacing:-.04em;margin-top:12px;color:#322742}
+.admissions-ui .admissions-search-panel{margin:0 0 24px;padding:22px 24px}
+.admissions-ui .admissions-search-panel h2{font-size:15px;margin-bottom:12px;letter-spacing:0}
+.admissions-ui #admissions-search-form{display:flex;align-items:center;gap:12px;margin:0;padding:0;border:0;background:none}
+.admissions-ui #admissions-search-form input{margin:0}
+.admissions-ui #admissions-search-form button{flex-shrink:0;min-width:100px}
+.admissions-ui :is(#admissions-search-status,#admissions-search-results,#admissions-dashboard-status,#admissions-class-empty,#app-list-status,#app-message):empty{display:none}
+.admissions-ui .office-columns{grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);gap:24px;align-items:start}
+.admissions-ui .office-columns>.planner-panel{height:auto;margin:0}
+.admissions-ui .admissions-description{font-size:12px;color:#81768e;margin:6px 0 20px;line-height:1.6}
+.admissions-ui #admissions-recent-empty{margin:20px 0;padding:25px 18px;border:1px dashed #e1d9eb;border-radius:10px;background:#faf9fc;text-align:center;line-height:1.7;font-size:13px;color:#81768e}
+.admissions-ui .admissions-queue-links{border-top:1px solid #eeeaf3;margin-top:20px;padding-top:8px;display:grid}
+.admissions-ui .admissions-queue-links a{display:flex;justify-content:space-between;gap:16px;padding:13px 0;color:#674d87;font-size:12px;font-weight:600;text-decoration:none}
+.admissions-ui .admissions-queue-links a:hover{text-decoration:underline}
+.admissions-ui .office-filters{grid-template-columns:minmax(200px,1fr) minmax(180px,240px);padding:0 0 20px;background:none;border:0;border-bottom:1px solid #eeeaf3;border-radius:0;margin:20px 0}
+.admissions-ui .office-metrics{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.admissions-ui .office-metrics button{border-radius:12px;padding:18px;transition:border-color .15s,background .15s}
+.admissions-ui .office-metrics button:hover{border-color:#b9a6cf}
+.admissions-ui .office-metrics strong{font-size:28px;margin-top:10px}
+.admissions-ui :is(.office-dialog,.student-form-dialog){width:min(1000px,calc(100vw - 40px));max-width:1000px;max-height:90dvh;padding:0;border:1px solid #e6dfed;border-radius:18px;box-shadow:0 24px 90px #23172e33}
+.admissions-ui dialog::backdrop{background:#1c142b80;backdrop-filter:blur(3px)}
+.admissions-ui .student-details-header{padding:22px 28px;border-bottom:1px solid #eeeaf3}
+.admissions-ui .student-details-nav{padding:12px 28px;gap:8px;background:#faf9fc;border-bottom:1px solid #eeeaf3}
+.admissions-ui .student-details-nav button{padding:10px 16px;border-radius:8px;font-size:12px;font-weight:650}
+.admissions-ui .student-details-nav button[aria-selected=true]{background:#513874;color:#fff}
+.admissions-ui .student-details-body{padding:24px 28px;max-height:calc(90dvh - 165px);overflow-y:auto}
+.admissions-ui .office-form-grid{gap:20px}
+.admissions-ui #app-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.admissions-ui #app-dialog>.student-details-header,.admissions-ui #app-dialog>.student-details-nav{flex-shrink:0}
+.admissions-ui #app-dialog>.student-details-body{min-height:0;overflow-y:auto;max-height:none;overscroll-behavior:contain}
+.admissions-ui .admissions-form-section{min-width:0;margin:0 0 28px;padding:0 0 28px;border:0;border-bottom:1px solid #eee9f3}
+.admissions-ui .admissions-form-section>legend{float:left;width:100%;padding:0;margin:0 0 6px;font-size:17px;font-weight:700;color:#382c48;letter-spacing:-.02em}
+.admissions-ui .admissions-section-help{clear:both;font-size:12px;color:#8a7e96;line-height:1.6;margin:0 0 20px}
+.admissions-ui .admissions-parent-status-row{margin-bottom:22px;padding:18px;border:1px solid #eae3f1;border-radius:12px;background:#faf8fd}
+.admissions-ui .admissions-address{margin-top:20px}
+.admissions-ui .admissions-address>label{font-size:12px;font-weight:650;color:#51475f}
+.admissions-ui .admissions-family-details{margin:24px 0 28px;padding:0;border:1px solid #e6deef;border-radius:12px;overflow:hidden}
+.admissions-ui .admissions-family-details>summary{padding:18px 20px;font-size:14px;font-weight:650;cursor:pointer;background:#faf8fd;color:#513874}
+.admissions-ui .admissions-family-details>summary>span{display:block;margin:4px 0 0 15px;font-size:11px;color:#8b7e98;font-weight:400}
+.admissions-ui .admissions-family-group{min-width:0;margin:20px;padding:20px;border:1px solid #e9e3ef;border-radius:10px;background:#fff}
+.admissions-ui .admissions-family-group>legend{padding:0 7px;font-size:13px;font-weight:650;color:#6f5489}
+.admissions-ui #app-parent-status-note{margin:16px 0 0;padding:12px 15px;border-radius:8px;background:#fff8e9;color:#886b34;line-height:1.7}
+@media(max-width:650px){.admissions-ui .admissions-form-section{margin-bottom:24px;padding-bottom:24px}.admissions-ui .admissions-parent-status-row{padding:14px}.admissions-ui .admissions-parent-status-row .office-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.admissions-ui .admissions-family-group{margin:14px;padding:14px}}
+html[data-theme=dark] .admissions-ui :is(.admissions-family-group,.admissions-parent-status-row,.admissions-family-details>summary){background:#282138;border-color:#493d5e}
+html[data-theme=dark] .admissions-ui .admissions-form-section>legend{color:#ede9f4}
+.admissions-ui .admissions-full-width{grid-column:1/-1}
+.admissions-ui #app-intake>fieldset>legend{font-weight:650;color:#674d87}
+.admissions-ui #app-age-help{display:block;margin-top:6px;font-weight:400;font-size:11px}
+.admissions-ui .student-details-table:has(#app-rows) table{min-width:1000px}
+.admissions-ui .office-block{margin-top:24px;padding:20px;background:#faf9fc}
+.admissions-ui #app-save-row{border-top:1px solid #eeeaf3;padding-top:20px;margin-top:24px}
+.admissions-ui .admissions-doc-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:24px}
+.admissions-ui .admissions-doc-heading h3{font-size:18px;margin:0 0 6px}
+.admissions-ui .admissions-doc-heading p{font-size:12px;line-height:1.6;color:#81768e;margin:0}
+.admissions-ui #app-doc-progress{flex-shrink:0;padding:8px 12px;border:1px solid #e8e0f1;border-radius:30px;background:#f6f2fa;color:#73578e;font-size:11px;font-weight:650}
+.admissions-ui #app-doc-progress.is-complete{background:#edf8f1;color:#2c7756;border-color:#d0eadb}
+.admissions-ui .admissions-doc-columns,.admissions-ui #app-checklist .admissions-doc-row{display:grid;grid-template-columns:minmax(0,1fr) 160px 85px 32px;gap:16px;align-items:center}
+.admissions-ui .admissions-doc-columns{padding:12px 16px;background:#f8f7fb;border:1px solid #e9e4ef;border-radius:10px 10px 0 0;color:#8a7e96;font-size:10px;letter-spacing:.07em;font-weight:650;text-transform:uppercase}
+.admissions-ui #app-checklist{border:1px solid #e9e4ef;border-top:0;border-radius:0 0 10px 10px;overflow:hidden}
+.admissions-ui #app-checklist:empty:after{content:"No documents added yet.";display:block;padding:28px;text-align:center;color:#81768e;font-size:13px}
+.admissions-ui #app-checklist .admissions-doc-row{padding:14px 16px;margin:0;background:#fff;border:0;border-bottom:1px solid #f0edf5;border-radius:0;min-height:68px}
+.admissions-ui #app-checklist .admissions-doc-row:last-child{border-bottom:0}
+.admissions-ui .admissions-doc-row label{min-width:0}
+.admissions-ui #app-checklist .admissions-doc-name input{margin:0;min-height:36px;padding:8px 9px;border:1px solid transparent;border-radius:7px;background:transparent;font-size:13px;font-weight:550;color:#44364f}
+.admissions-ui #app-checklist .admissions-doc-name input:hover{border-color:#e7dfef;background:#faf8fd}
+.admissions-ui #app-checklist .admissions-doc-name input:focus{background:#fff;border-color:#ac91cb}
+.admissions-ui #app-checklist .admissions-doc-status{font-size:0}
+.admissions-ui #app-checklist .admissions-doc-status select{font-size:12px;font-weight:600;min-height:36px;margin:0;padding:7px 10px;border-radius:8px;background:#f6f4f8;border-color:#eee9f2;color:#887691}
+.admissions-ui #app-checklist [data-state=received] .admissions-doc-status select{background:#fff8e9;border-color:#f2e4c1;color:#997027}
+.admissions-ui #app-checklist [data-state=verified] .admissions-doc-status select{background:#eef8f2;border-color:#d5eadf;color:#36785b}
+.admissions-ui #app-checklist .admissions-doc-required{font-size:0;display:flex;align-items:center;justify-content:center;gap:0}
+.admissions-ui #app-checklist .admissions-doc-required input{margin:0;width:17px;height:17px}
+.admissions-ui #app-checklist .admissions-doc-remove{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:#b1a3bd;font-size:24px;line-height:1;cursor:pointer}
+.admissions-ui #app-checklist .admissions-doc-remove:hover{color:#b34b64;background:#fff0f3}
+.admissions-ui #app-checklist .admissions-doc-remove:disabled{opacity:.4;cursor:default}
+.admissions-ui #app-checklist small{grid-column:1/-1;margin-top:-8px;font-size:10px;color:#8a7e96}
+.admissions-ui .admissions-doc-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px}
+.admissions-ui .admissions-doc-footer p{font-size:11px;color:#93869d}
+.admissions-ui .admissions-doc-footer .planner-button{font-size:12px;min-height:36px;padding:8px 12px}
+.admissions-ui .admissions-registration-proof{margin-top:20px;padding:18px;border:1px dashed #cdbbdd;border-radius:12px;background:#faf8fd}
+.admissions-ui .admissions-proof-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.admissions-ui .admissions-proof-heading label{font-size:13px;font-weight:650;color:#513874}
+.admissions-ui #app-proof-rule{font-size:11px;color:#8a779a}
+.admissions-ui #app-proof-preview{margin-top:14px;background:#fff;border:1px solid #e7dfef;border-radius:9px;overflow:hidden}
+.admissions-ui #app-proof-preview img{display:block;max-width:100%;max-height:280px;object-fit:contain;margin:auto}
+.admissions-ui #app-proof-preview iframe{display:block;width:100%;height:280px;border:0}
+.admissions-ui .admissions-proof-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.admissions-ui .admissions-proof-actions:has(>[hidden]):not(:has(>:not([hidden]))){display:none}
+.admissions-ui .admissions-proof-actions .planner-button{font-size:12px;min-height:36px;padding:8px 12px}
+.admissions-ui .admissions-proof-missing{font-size:12px;color:#b6485e;line-height:1.6;margin-top:10px}
+.admissions-ui .admissions-proof-ready{font-size:12px;color:#39775b;line-height:1.6;margin-top:10px}
+.admissions-ui .admissions-proof-badge{display:inline-block;margin-top:7px;padding:4px 7px;border:1px solid #f1cdd5;border-radius:5px;background:#fff0f3;color:#ad3a52;font-size:10px;font-weight:650;white-space:nowrap}
+.admissions-ui table .admissions-proof-pending-row td{background:#fffafb}
+.admissions-ui table .admissions-proof-pending-row td:first-child{border-left:3px solid #cb6078}
+@media(max-width:650px){.admissions-ui .admissions-doc-heading{align-items:start;flex-direction:column;gap:12px;margin-bottom:18px}.admissions-ui .admissions-doc-columns{display:none}.admissions-ui #app-checklist{border-top:1px solid #e9e4ef;border-radius:10px}.admissions-ui #app-checklist .admissions-doc-row{grid-template-columns:minmax(0,1fr) 85px 28px;gap:10px;padding:14px 12px}.admissions-ui .admissions-doc-name{grid-column:1/-1}.admissions-ui #app-checklist .admissions-doc-status select{width:100%}.admissions-ui #app-checklist .admissions-doc-required{font-size:11px;gap:8px;flex-direction:row-reverse}.admissions-ui .admissions-doc-footer{align-items:start;flex-direction:column;gap:8px}.admissions-ui .admissions-doc-footer p{margin:0}}
+html[data-theme=dark] .admissions-ui :is(.admissions-doc-columns,#app-checklist,.admissions-doc-row){background:#282138!important;border-color:#493d5e!important}
+html[data-theme=dark] .admissions-ui #app-checklist .admissions-doc-name input{color:#ede9f4}
+.admissions-ui #fee-search-form{display:grid;grid-template-columns:220px minmax(180px,1fr) auto;align-items:end;padding:0 0 22px;background:none;border:0;border-bottom:1px solid #eeeaf3;margin:0 0 20px;border-radius:0}
+.admissions-ui section[aria-label="Student filters"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:22px;box-shadow:none}
+.admissions-ui section[aria-label="Student filters"] label{grid-column:auto}
+.admissions-ui section[aria-label="Student filters"] label:has(#search){grid-column:span 2}
+.admissions-ui section[aria-label="Student filters"] label:has(#status-filter){grid-column:auto}
+.admissions-ui section[aria-label="Student filters"] #result-count{grid-column:span 2;font-size:12px}
+.admissions-ui section[aria-label="Student filters"] label>span{position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;margin:0;white-space:normal;display:block;font-size:12px;font-weight:650;color:#766b83}
+.admissions-ui #admissions-search-results li{padding:12px 0}
+.admissions-ui :is(.office-main,.planner-main) table td{vertical-align:middle}
+@media(max-width:1100px){.admissions-ui .office-columns{grid-template-columns:minmax(0,1fr)}.admissions-ui .office-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.admissions-ui .office-stat{padding:20px 18px}.admissions-ui .office-stat dt{max-width:150px}.admissions-ui section[aria-label="Student filters"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.admissions-ui .office-main{padding:24px 14px 40px}.admissions-ui .planner-heading>.planner-button{width:100%;margin:0}.admissions-ui .admissions-section-title{align-items:start;flex-direction:column;gap:4px}.admissions-ui .office-stats{gap:10px;grid-template-columns:1fr}.admissions-ui .office-stat{padding:16px 20px;display:flex;align-items:center;justify-content:space-between}.admissions-ui .office-stat:after{display:none}.admissions-ui .office-stat dt{max-width:none;padding-right:10px}.admissions-ui .office-stat dd{margin:0;font-size:28px}.admissions-ui .office-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admissions-ui .office-metrics button{padding:14px}.admissions-ui .office-filters{grid-template-columns:1fr}.admissions-ui #fee-search-form{grid-template-columns:1fr}.admissions-ui #fee-search-form button{justify-self:start}.admissions-ui :is(.office-dialog,.student-form-dialog){width:calc(100vw - 20px);max-height:94dvh;border-radius:14px}.admissions-ui .student-details-header{padding:18px}.admissions-ui .student-details-nav{padding:10px 18px;overflow-x:auto;flex-wrap:nowrap}.admissions-ui .student-details-nav button{white-space:nowrap}.admissions-ui .student-details-body{padding:20px 18px;max-height:calc(94dvh - 165px)}.admissions-ui section[aria-label="Student filters"]{padding:18px;gap:14px}.admissions-ui section[aria-label="Student filters"] label:has(#student-year){grid-column:span 2}.admissions-ui #admissions-search-form{gap:8px}.admissions-ui #admissions-search-form button{min-width:70px}}
+html[data-theme=dark] .admissions-ui{background:#201a2b;color:#ede9f4}
+html[data-theme=dark] .admissions-ui :is(.office-stat,.office-metrics button){background:#282138;border-color:#493d5e;color:#c4b7d7}
+html[data-theme=dark] .admissions-ui :is(.office-stat dd,.office-metrics strong,h1){color:#ede9f4}
+html[data-theme=dark] .admissions-ui :is(#admissions-recent-empty,.student-details-nav,.office-block){background:#241e32;border-color:#493d5e;color:#c4b7d7}

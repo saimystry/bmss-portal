@@ -6,45 +6,56 @@ require_once __DIR__ . '/app/page-guard.php';
 <html lang="en">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Reconcile Payments | Benchmark School System</title>
+    <title>Student Fee Register | Benchmark School System</title>
     <link rel="stylesheet" href="assets/css/app.css?v=bmss-westridge"><link rel="stylesheet" href="assets/css/responsive.css?v=bmss-westridge">
     <link rel="stylesheet" href="assets/css/planners.css?v=<?=filemtime(__DIR__.'/assets/css/planners.css')?>">
     <link rel="stylesheet" href="assets/css/student-details.css?v=<?=filemtime(__DIR__.'/assets/css/student-details.css')?>">
     <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
 </head>
-<body class="portal-workspace office-workspace" data-portal-role="campus">
+<body class="portal-workspace office-workspace accounts-ui" data-portal-role="campus">
 <div id="sidebar-component"></div><div class="main-wrapper"><main class="planner-main">
-    <header class="office-hero"><div><p>Accounts</p><h1>Reconcile Payments</h1><p>Match 1Bill statement entries to issued vouchers, then verify the matches you reviewed.</p></div>
-        <button id="reconcile-template" class="planner-button" type="button"><i class="fa-solid fa-download" aria-hidden="true"></i> CSV template</button>
-    </header>
+    <header class="office-hero"><div><p>Accounts</p><h1>Student Fee Register</h1><p>Apply monthly fees and record payments against each student's balance.</p></div></header>
     <?php require __DIR__.'/components/office-navigation.php'; ?>
-    <section class="planner-panel" aria-labelledby="upload-title">
-        <h2 id="upload-title" class="font-heading text-xl font-bold">Upload statement CSV</h2>
-        <form id="reconcile-form" class="planner-form">
-            <label for="reconcile-file" class="text-sm font-semibold">1Bill payment statement</label>
-            <input id="reconcile-file" type="file" accept=".csv,text/csv" aria-describedby="reconcile-help" required>
-            <p id="reconcile-help" class="text-sm text-bmjs-muted">Use the CSV template to map the transaction reference, payment date, amount, and either the BMSS voucher number or 1Bill invoice number. Up to 500 payments per file.</p>
-            <button id="reconcile-preview" type="submit" class="planner-button">Preview matches</button>
+    <p id="register-error" role="alert" class="text-red-700"></p>
+    <p id="register-message" role="status" class="text-sm"></p>
+    <div id="register-metrics" class="accounts-stat-grid" aria-label="Register totals"></div>
+    <section class="planner-panel fee-control-panel" aria-label="Fee register filters">
+        <form id="register-filter">
+          <div class="fee-scope-fields">
+            <label>Academic year<select id="register-year" required></select></label>
+            <label>Month<input id="register-month" type="month" required></label>
+            <label>Class<select id="register-class"><option value="">All classes</option></select></label>
+            <label>Section<select id="register-section"><option value="">All sections</option></select></label>
+          </div>
+          <div class="fee-table-toolbar">
+            <label class="fee-student-search">Find student<input id="register-search" type="search" placeholder="Search by name or admission number"></label>
+            <label>Payment status<select id="register-status"><option value="">All statuses</option><option value="not_applied">Fees not applied</option><option value="unpaid">Unpaid</option><option value="partial">Partially paid</option><option value="paid">Paid</option></select></label>
+            <button class="planner-button planner-button-secondary" type="submit"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh</button>
+          </div>
         </form>
-        <p id="reconcile-status" class="mt-3 text-sm text-bmjs-muted" role="status"></p>
-    </section>
-    <section id="reconcile-review" class="planner-panel" aria-labelledby="review-title" hidden>
-        <h2 id="review-title" class="font-heading text-xl font-bold">Review statement matches</h2>
-        <div class="office-filters">
-            <label><input id="reconcile-all" type="checkbox"> Select all matches</label>
-            <label><input id="reconcile-exceptions" type="checkbox"> Show only exceptions</label>
+        <div class="fee-apply-bar">
+            <label>New charges due on<input id="register-due" type="date" required></label>
+            <button id="register-apply" type="button" class="planner-button">Preview &amp; apply fees <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            <a class="fee-structure-link" href="fee-structure.php">Manage fee structures <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
         </div>
-        <div class="student-details-table"><table><thead><tr><th scope="col">Verify</th><th scope="col">Reference</th><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Student and voucher</th><th scope="col">Match status</th></tr></thead><tbody id="reconcile-rows"></tbody></table></div>
-        <div class="flex flex-wrap items-center gap-3">
-            <button id="reconcile-confirm" type="button" class="planner-button" disabled>Post verified payments</button>
-            <p id="reconcile-selection" class="text-sm text-bmjs-muted" aria-live="polite"></p>
-        </div>
-        <p id="reconcile-result" class="mt-3 text-sm text-bmjs-muted" role="status"></p>
-        <ul id="reconcile-skipped" class="mt-2 text-sm"></ul>
+        <p class="fee-policy-note">Unpaid balances carry forward automatically. Late fee: PKR 500 after each bill’s deadline.</p>
     </section>
+    <section class="planner-panel">
+        <p id="register-summary" role="status"></p>
+        <div class="student-details-table"><table aria-label="Student balances in PKR"><thead><tr><th>Student</th><th>Charges</th><th>Previous due</th><th>Month paid</th><th>Outstanding</th><th>Status</th><th>Actions</th></tr></thead><tbody id="register-rows"></tbody></table></div>
+    </section>
+    <dialog id="register-dialog" aria-labelledby="register-dialog-title" style="width:min(760px,calc(100% - 24px));max-height:90vh;border:0;border-radius:16px;padding:24px">
+        <h2 id="register-dialog-title" class="font-heading text-xl font-bold"></h2>
+        <div id="register-dialog-body" class="mt-4"></div>
+        <p id="register-dialog-error" role="alert" class="text-red-700 mt-3"></p>
+        <div class="flex gap-3 mt-4"><button id="register-dialog-cancel" class="planner-button planner-button-secondary" type="button">Close</button><button id="register-dialog-confirm" class="planner-button" type="button">Confirm</button></div>
+    </dialog>
 </main><div id="footer-component"></div></div>
 <script src="components/components-loader.js?v=<?=filemtime(__DIR__.'/components/components-loader.js')?>"></script>
-<script src="components/accounts-reconciliation.js?v=<?=filemtime(__DIR__.'/components/accounts-reconciliation.js')?>"></script>
+<script src="components/student-fee-register.js?v=<?=filemtime(__DIR__.'/components/student-fee-register.js')?>"></script>
 </body></html>
+
+

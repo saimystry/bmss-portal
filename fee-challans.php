@@ -17,8 +17,10 @@ $isAdmissions = $user['role'] === 'admission_officer';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
     <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/admissions-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/admissions-workspace.css')?>">
 </head>
-<body class="portal-workspace office-workspace" data-portal-role="<?= $isAccounts || $isAdmissions ? 'campus' : 'admin' ?>" data-fee-role="<?= htmlspecialchars($user['role']) ?>">
+<body class="portal-workspace office-workspace<?= $isAccounts ? ' accounts-ui' : ($isAdmissions ? ' admissions-ui' : '') ?>" data-portal-role="<?= $isAccounts || $isAdmissions ? 'campus' : 'admin' ?>" data-fee-role="<?= htmlspecialchars($user['role']) ?>">
     <div id="sidebar-component"></div>
     <div class="main-wrapper">
         <main class="planner-main">

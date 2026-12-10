@@ -14,8 +14,9 @@ $accounts = $user['role'] === 'accounts';
     <link rel="stylesheet" href="assets/css/school-office.css?v=<?=filemtime(__DIR__.'/assets/css/school-office.css')?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
 </head>
-<body class="portal-workspace office-workspace" data-portal-role="campus" data-payroll-role="<?=htmlspecialchars($user['role'])?>" data-payroll-user="<?=(int)$user['id']?>">
+<body class="portal-workspace office-workspace<?= $accounts ? ' accounts-ui' : '' ?>" data-portal-role="campus" data-payroll-role="<?=htmlspecialchars($user['role'])?>" data-payroll-user="<?=(int)$user['id']?>">
 <div id="sidebar-component"></div><div class="main-wrapper"><main class="planner-main">
     <header class="office-hero"><div><p><?= $accounts ? 'Accounts' : htmlspecialchars(Auth::ROLE_LABELS[$user['role']]) ?></p><h1>Staff Payroll</h1>
         <p><?= $accounts ? 'Maintain salary records, prepare monthly pay, and record payments after review.' : 'View monthly salary sheets shared with your workspace.' ?></p></div></header>
@@ -78,3 +79,4 @@ $accounts = $user['role'] === 'accounts';
 <script src="components/components-loader.js?v=<?=filemtime(__DIR__.'/components/components-loader.js')?>"></script>
 <script src="components/staff-payroll.js?v=<?=filemtime(__DIR__.'/components/staff-payroll.js')?>"></script>
 </body></html>
+

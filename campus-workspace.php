@@ -39,8 +39,10 @@ $descriptions = [
     <?php endif; ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <?php if ($isOffice): ?><link rel="stylesheet" href="assets/css/office-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/office-workspace.css')?>"><?php endif; ?>
+<link rel="stylesheet" href="assets/css/accounts-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/accounts-workspace.css')?>">
+<link rel="stylesheet" href="assets/css/admissions-workspace.css?v=<?=filemtime(__DIR__.'/assets/css/admissions-workspace.css')?>">
 </head>
-<body class="portal-workspace<?= $isCurriculum ? ' curriculum-workspace' : '' ?><?= $isOffice ? ' office-workspace' : '' ?>" data-portal-role="campus"<?= $isCurriculum ? ' data-curriculum-view="' . $curriculumView . '"' : '' ?>>
+<body class="portal-workspace<?= $isAdmissions ? ' admissions-ui' : '' ?><?= $isAccounts ? ' accounts-ui' : '' ?><?= $isCurriculum ? ' curriculum-workspace' : '' ?><?= $isOffice ? ' office-workspace' : '' ?>" data-accounts-ui="<?= $isAccounts ? 'true' : 'false' ?>" data-portal-role="campus"<?= $isCurriculum ? ' data-curriculum-view="' . $curriculumView . '"' : '' ?>>
 <div id="sidebar-component"></div>
 <div class="main-wrapper">
 
@@ -141,15 +143,18 @@ $descriptions = [
                 <a href="admin-students.php" class="planner-button ml-auto">Open student records</a>
             </header>
             <?php require __DIR__.'/components/office-navigation.php'; ?>
-            <nav class="office-queue-links" aria-label="Admission fee queues">
-                <a href="admission-applications.php" class="planner-button">Applications</a>
-                <a href="fee-challans.php?status=awaiting_accounts" class="planner-button planner-button-secondary">Awaiting Accounts</a>
-                <a href="fee-challans.php?status=ready" class="planner-button planner-button-secondary">Ready to enroll</a>
-            </nav>
-            <section class="planner-panel" aria-labelledby="admissions-search-title">
-                <h2 id="admissions-search-title" class="font-heading text-xl font-bold">Global search</h2>
+            <section class="admissions-summary" aria-label="Admissions summary">
+                <div class="admissions-section-title"><h2>This month at a glance</h2><p id="admissions-period" class="text-sm text-bmjs-muted"></p></div>
+                    <dl class="office-stats">
+                        <div class="office-stat"><dt>New records this month</dt><dd id="admissions-new">—</dd></div>
+                        <div class="office-stat"><dt>Currently enrolled</dt><dd id="admissions-enrolled">—</dd></div>
+                        <div class="office-stat"><dt>Transfers or SOR this month</dt><dd id="admissions-departures">—</dd></div>
+                    </dl>
+            </section>
+            <section class="planner-panel admissions-search-panel" aria-labelledby="admissions-search-title">
+                <h2 id="admissions-search-title" class="font-heading text-xl font-bold">Find a student or application</h2>
                 <form id="admissions-search-form" class="office-search-bar" role="search">
-                    <label class="block min-w-0 flex-1 text-sm font-semibold">Find a student or application
+                    <label class="block min-w-0 flex-1 text-sm font-semibold"><span class="sr-only">Find a student or application</span>
                         <input id="admissions-search" type="search" minlength="2" maxlength="100" autocomplete="off" required placeholder="Name, admission or application number, or phone" class="mt-1 block w-full rounded-xl border border-gray-200 px-3 py-2.5 font-normal">
                     </label>
                     <button type="submit" class="planner-button">Search</button>
@@ -160,14 +165,10 @@ $descriptions = [
             <p id="admissions-dashboard-status" class="mt-3 text-sm text-bmjs-muted" role="status">Loading admissions activity…</p>
             <div class="office-columns">
                 <section class="planner-panel" aria-labelledby="admissions-snapshot-title">
-                    <h2 id="admissions-snapshot-title" class="font-heading text-xl font-bold">Admissions snapshot</h2>
-                    <p id="admissions-period" class="mt-1 text-sm text-bmjs-muted"></p>
-                    <dl class="office-stats">
-                        <div class="office-stat"><dt>New records this month</dt><dd id="admissions-new">—</dd></div>
-                        <div class="office-stat"><dt>Currently enrolled</dt><dd id="admissions-enrolled">—</dd></div>
-                        <div class="office-stat"><dt>Transfers or SOR this month</dt><dd id="admissions-departures">—</dd></div>
-                    </dl>
-                    <h3 class="mt-5 text-sm font-semibold">Current placement by class</h3>
+                    <h2 id="admissions-snapshot-title" class="font-heading text-xl font-bold">Enrollment by class</h2><p class="admissions-description">Current placement and new records in the active academic year.</p>
+
+
+
                     <p id="admissions-class-empty" class="mt-2 text-sm text-bmjs-muted"></p>
                     <div id="admissions-class-table" class="mt-2 overflow-x-auto" hidden>
                         <table class="w-full text-left text-sm">
@@ -176,16 +177,17 @@ $descriptions = [
                         </table>
                     </div>
                 </section>
-                <section class="planner-panel" aria-labelledby="admissions-recent-title">
+                <section class="planner-panel admissions-activity" aria-labelledby="admissions-recent-title">
                     <h2 id="admissions-recent-title" class="font-heading text-xl font-bold">Recent changes</h2>
                     <p id="admissions-recent-empty" class="mt-2 text-sm text-bmjs-muted"></p>
                     <ul id="admissions-recent" class="mt-2 divide-y divide-gray-100"></ul>
+                    <div class="admissions-queue-links"><a href="fee-challans.php?status=awaiting_accounts">Awaiting Accounts <span aria-hidden="true">→</span></a><a href="fee-challans.php?status=ready">Ready to enroll <span aria-hidden="true">→</span></a></div>
                 </section>
             </div>
         <?php elseif ($isAccounts): ?>
             <header class="office-hero">
                 <div><p>Westridge Campus</p><h1>Accounts Dashboard</h1><p id="accounts-month">Fee collection, reconciliation, and payroll</p></div>
-                <a class="planner-button" href="accounts-reconciliation.php"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Reconcile payments</a>
+                <a class="planner-button" href="accounts-reconciliation.php"><i class="fa-solid fa-building-columns" aria-hidden="true"></i> Open fee register</a>
             </header>
             <?php require __DIR__.'/components/office-navigation.php'; ?>
             <p id="accounts-status" class="my-3 text-sm text-bmjs-muted" role="status">Loading accounts activity…</p>
