@@ -31,6 +31,12 @@ When an active teacher is deactivated or changed to another role, the Super Admi
 
 The Teacher Assignments workspace supports workload counts, assignment conflict warnings, atomic CSV assignment import/export, HRT coverage gaps, dated temporary HRT coverage, and copying matching assignments into empty slots in the active academic year. The CSV headers are `class_name,section_name,subject_name,teacher_username`. Rollover previews skipped or conflicting assignments and never overwrites existing target assignments. Migration `040-assignment-workflows.sql` adds temporary HRT coverage records and the subject-lead self-review routing snapshot.
 
+## Student fee structures
+
+In Accounts → Fee Structure, create a reusable structure with a unique ID and name, then save its amounts as a default or a monthly exception. Migration `050-custom-fee-structure-ids.sql` preserves the generated IDs of existing structures. Structures can be shared by students in any class or section.
+
+Use Student assignments to select individual students or a filtered group and assign a structure from an effective month in the selected academic year. Later dated assignments are retained. Fee preview uses the assigned structure and flags students with no assignment or no applicable rates; class/section rates are no longer an automatic billing fallback. Existing class/section settings remain stored. Previously generated bills and payment history are preserved, and new bills snapshot the structure ID, name, amounts, and source revisions. Existing students need explicit assignment before new fees are applied. No students or structures are created by the migration.
+
 ## Assets and planner viewer
 
 Run `npm ci`, `npm run build:css`, and `npm run build:vendor` when rebuilding assets. Keep the bundled library licenses. Planner page rendering requires the Python runtime and font configured in `.env`, with Pillow and pypdfium2 installed. The Windows viewer source is in `viewer-app`; its allowed endpoint must match this portal's `planner-viewer-api.php` URL. The distributed installer is in `viewer-download`.

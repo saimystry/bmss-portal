@@ -15,6 +15,8 @@ require_once __DIR__ . '/fee-exports.php';
 require_once __DIR__ . '/rate-limiter.php';
 require_once __DIR__ . '/fee-structure.php';
 require_once __DIR__ . '/student-fee-register.php';
+require_once __DIR__ . '/fee-plans.php';
+require_once __DIR__ . '/fee-arrangements.php';
 
 final class ApiController
 {
@@ -31,6 +33,8 @@ final class ApiController
     use FeeExports;
     use FeeStructure;
     use StudentFeeRegister;
+    use FeePlans;
+    use FeeArrangements;
     private PDO $db;
     private StudentExceptions $exceptions;
     private RateLimiter $rateLimiter;
@@ -62,8 +66,11 @@ final class ApiController
         // Rate limiting (skip for auth endpoints which have their own)
         $resource = $parts[0] ?? '';
         if ($resource !== 'auth') {
-            $identifier = 'user:' . $user['id'] . ':' . $resource;
-            $this->rateLimiter->checkLimit($identifier, 100, 60); // 100 requests per minute per user per resource
+            // Loading a roster's photos must not exhaust its billing request budget.
+            $feePhoto = $method === 'GET' && $parts === ['student-fees', 'photo'];
+            $bucket = $feePhoto ? 'student-fee-photos' : $resource;
+            $identifier = 'user:' . $user['id'] . ':' . $bucket;
+            $this->rateLimiter->checkLimit($identifier, $feePhoto ? 300 : 100, 60);
         }
         match ($resource) {
             'student-fees' => $this->studentFeeRegister($method, $parts),
@@ -74,6 +81,7 @@ final class ApiController
             'staff-profiles' => $this->staffProfiles($method, $parts),
             'fee-challans' => $this->admissionFeeChallans($method, $parts),
             'fee-structure' => $this->feeStructure($method, $parts),
+            'fee-plans' => $this->feePlans($method, $parts),
             'applications' => $this->admissionApplications($method, $parts),
             'payroll' => $this->payroll($method, $parts),
             'accounts-reconciliation' => $this->accountsReconciliation($method, $parts),

@@ -1,0 +1,3 @@
+ALTER TABLE fee_plans ADD COLUMN code VARCHAR(40) CHARACTER SET ascii COLLATE ascii_general_ci NULL;
+UPDATE fee_plans SET code=CONCAT('FS-',LPAD(CAST(id AS CHAR),GREATEST(6,CHAR_LENGTH(CAST(id AS CHAR))),'0')) WHERE code IS NULL;
+ALTER TABLE fee_plans MODIFY COLUMN code VARCHAR(40) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL, ADD UNIQUE KEY uq_fee_plan_code (code);

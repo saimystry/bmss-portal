@@ -1,0 +1,3 @@
+# These migrations were first applied with LF. Keep their recorded checksums on Windows.
+04[7-9]-*.sql text eol=lf
+05[0-2]-*.sql text eol=lf

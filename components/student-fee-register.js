@@ -77,13 +77,17 @@
             const profile=node(identity,'div','','fee-student');
             const avatar=node(profile,'div','','fee-student-photo');
             const initials=node(avatar,'span',student.full_name.split(/\s+/).map(part=>part[0]).slice(0,2).join(''),'font-bold');
-            const photo=document.createElement('img');photo.alt='';photo.width=40;photo.height=40;photo.style.cssText='width:40px;height:40px;border-radius:50%;object-fit:cover';
-            photo.src='api.php?path=student-fees/photo&student_id='+student.id;
-            photo.addEventListener('load',()=>initials.remove(),{once:true});
-            photo.addEventListener('error',()=>photo.remove(),{once:true});avatar.append(photo);
+            if(Number(student.has_photo)){
+                const photo=document.createElement('img');photo.alt='';photo.width=40;photo.height=40;photo.loading='lazy';
+                photo.style.cssText='width:40px;height:40px;border-radius:50%;object-fit:cover';
+                photo.addEventListener('load',()=>initials.remove(),{once:true});
+                photo.addEventListener('error',()=>photo.remove(),{once:true});
+                photo.src='api.php?path=student-fees/photo&student_id='+student.id;avatar.append(photo);
+            }
             const details=node(profile,'div');
             node(details,'strong',student.full_name);node(details,'p',student.admission_number);
             node(details,'small',student.class_name+' · '+student.section_name);
+            node(details,'p',student.fee_plan_code ? 'Assigned: '+student.fee_plan_code+' · '+student.fee_plan_name : 'No fee structure assigned','text-xs text-bmjs-muted');
             for (const amount of [student.charges_minor,student.arrears_minor,student.received_minor,student.balance_minor]) node(row,'td',money(amount).replace(/^PKR /,''));
             const badge=node(node(row,'td'),'span',labels[student.status]);
             badge.style.cssText='font-weight:600;color:'+({paid:'#166534',partial:'#a16207',unpaid:'#b91c1c',not_applied:'#655c76'}[student.status]);
@@ -120,13 +124,19 @@
         const box=node(body,'div');box.style.cssText='max-height:55vh;overflow:auto';
         for(const row of result.rows){
             const card=node(box,'article','','border-b py-3');node(card,'strong',row.full_name+' · '+row.admission_number);
-            node(card,'p',row.existing_bill?'Already applied — skipped':row.missing_rate?'Missing fee structure — skipped':!row.eligible?'No new charges — skipped':money(row.total_minor));
-            for(const item of row.items)node(card,'small',item.label+' '+money(item.amount_minor)+' · ');
+            node(card,'p',row.fee_plan_code ? row.fee_plan_code+' · '+row.fee_plan_name : 'No fee structure assigned');
+            node(card,'p',row.existing_bill?'Already applied — skipped':row.missing_rate?'Assign a fee structure with rates for this month — skipped':row.billing_issue || (!row.eligible?'No new charges — skipped':money(row.total_minor)));
+            for(const item of row.items){
+                const discount=item.discount_minor ? ' (original '+money(item.gross_minor)+', discount '+money(item.discount_minor)+')' : '';
+                node(card,'p',item.label+' · '+money(item.amount_minor)+discount,'text-sm');
+            }
             for(const text of row.excluded)node(card,'p',text,'text-sm text-bmjs-muted');
         }
         if(!eligible.length)$('register-dialog-confirm').hidden=true;
     }
     function payment(student, partial = false) {
+        const paymentScope={academic_year_id:data.academic_year_id,month:data.month};
+        let quotedDate='',quotedBalance=student.balance_minor,quoteRequest=0,chargeRevision,allocationInputs=[];
         const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join('');
         let form,amount,paidOn,method,reference,proof,summary;
         const body=open((partial ? 'Partial payment · ' : 'Payment · ')+student.full_name,'Confirm payment',async()=>{
@@ -134,18 +144,42 @@
             if(!proof.files[0])throw new Error('Attach payment proof.');
             const file=proof.files[0];if(file.size>3*1024*1024)throw new Error('Choose proof up to 3 MB.');
             const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(new Error('Could not read proof.'));reader.readAsDataURL(file);});
-            const result=await api('/pay',{...scope(),student_id:Number(student.id),amount:amount.value,paid_on:paidOn.value,method:method.value,reference:reference.value,
-                request_key:key,expected_balance_minor:student.balance_minor,evidence:encoded});
+            if (paidOn.value!==quotedDate) throw new Error('Wait for the balance for the selected payment date.');
+            const chargeAllocations=allocationMode.value==='selected'?allocationInputs.filter(({input})=>Number(input.value)>0)
+                .map(({line,input})=>({bill_id:line.bill_id,key:line.key,amount:input.value})):undefined;
+            const result=await api('/pay',{...paymentScope,student_id:Number(student.id),amount:amount.value,paid_on:paidOn.value,method:method.value,reference:reference.value,
+                request_key:key,expected_balance_minor:quotedBalance,evidence:encoded,charge_allocations:chargeAllocations,charge_revision:chargeRevision});
             dialog.close();await load();$('register-message').textContent='Receipt #'+result.receipt_id+' recorded. Remaining '+money(result.remaining_minor ?? 0)+'.';
         });
         node(body,'p',student.admission_number+' · '+student.class_name+' '+student.section_name);
-        node(body,'p','Outstanding '+money(student.balance_minor),'font-bold');
+        const outstanding=node(body,'p','Outstanding '+money(quotedBalance),'font-bold');
         form=node(body,'form');form.addEventListener('submit',event=>{event.preventDefault();run(confirmAction);});
         amount=field(form,'Amount received (PKR)','number',partial?'':(student.balance_minor/100).toFixed(2));Object.assign(amount,{min:'0.01',max:(student.balance_minor/100).toFixed(2),step:'0.01',required:true});
         paidOn=field(form,'Payment date','date',today);paidOn.required=true;paidOn.max=today;
+        const allocationMode=node(node(form,'label','Apply payment to','block mt-3'),'select');
+        allocationMode.add(new Option('Oldest outstanding fees first','auto'));
+        allocationMode.add(new Option('Specific fee lines','selected'));
+        const allocationArea=node(form,'fieldset','','office-block');allocationArea.hidden=true;
+        const allocationHelp=node(allocationArea,'p','','office-note');
+        const allocationRows=node(allocationArea,'div','','office-form-grid');
+        function updateAllocationTotal(){
+            const total=allocationInputs.reduce((sum,{input})=>sum+Math.round(Number(input.value)*100),0);
+            allocationHelp.textContent=allocationInputs.length?'Enter amounts for the fees being paid. Allocated: '+money(total):'No outstanding fee lines for this date.';
+        }
+        allocationMode.addEventListener('change',()=>{allocationArea.hidden=allocationMode.value!=='selected';updateAllocationTotal();});
+        function renderAllocations(lines){
+            allocationRows.replaceChildren();
+            allocationInputs=lines.map(line=>{
+                const input=field(allocationRows,line.period.slice(0,7)+' · '+line.label+' · due '+money(line.balance_minor),'number');
+                Object.assign(input,{min:'0',step:'0.01',max:(line.balance_minor/100).toFixed(2)});
+                input.addEventListener('input',updateAllocationTotal);return {line,input};
+            });
+            updateAllocationTotal();
+        }
         const label=node(form,'label','Payment method','block mt-3');method=node(label,'select','','block w-full rounded-xl border px-3 py-2');
         for(const [value,name] of [['cash','Cash'],['bank_transfer','Bank transfer'],['cheque','Cheque'],['one_bill','1Bill']])method.add(new Option(name,value));
         reference=field(form,'Reference / receipt number','text');reference.maxLength=150;
+        method.addEventListener('change',()=>{reference.maxLength=method.value==='one_bill'?100:150;});
         method.addEventListener('change',()=>reference.required=method.value!=='cash');
         proof=field(form,'Payment proof (required, JPG / PNG / PDF, up to 3 MB)','file');proof.required=true;proof.accept='image/jpeg,image/png,application/pdf';
         const proofArea=node(form,'div','','fee-proof-area');
@@ -191,9 +225,22 @@
         dialog.addEventListener('paste',pasteProof);
         dialog.addEventListener('close',()=>{dialog.removeEventListener('paste',pasteProof);clearPreview();},{once:true});
         summary=node(form,'p','','mt-4 font-bold');
-        const update=()=>{const remaining=student.balance_minor-Math.round(Number(amount.value)*100);summary.textContent=remaining===0?'This clears the outstanding balance.':remaining>0?'Partial payment · Remaining '+money(remaining)+' will appear as previous balance in later months.':'Amount exceeds outstanding balance.';};
-        amount.addEventListener('input',update);update();
-        node(body,'p','Payments settle the oldest outstanding charges first.','mt-3 text-sm');
+        const update=()=>{const remaining=quotedBalance-Math.round(Number(amount.value)*100);summary.textContent=paidOn.value!==quotedDate?'Checking balance for this payment date…':remaining===0?'This clears the quoted balance.':remaining>0?'Remaining on the payment date: '+money(remaining):'Amount exceeds outstanding balance.';};
+        async function refreshQuote(){
+            const sequence=++quoteRequest,date=paidOn.value,previous=quotedBalance;quotedDate='';update();
+            if(!paidOn.validity.valid)return;
+            try {
+                const params=new URLSearchParams({...paymentScope,student_id:student.id,paid_on:date});
+                const result=await api('/payment-quote&'+params);
+                if(sequence!==quoteRequest||!dialog.open)return;
+                quotedDate=date;quotedBalance=result.balance_minor;amount.max=(quotedBalance/100).toFixed(2);
+                chargeRevision=result.revision;renderAllocations(result.lines);
+                if(!partial&&Math.round(Number(amount.value)*100)===previous)amount.value=amount.max;
+                outstanding.textContent='Outstanding on payment date '+money(quotedBalance);update();
+            } catch(error) { if(sequence===quoteRequest)summary.textContent=error.message; }
+        }
+        paidOn.addEventListener('change',refreshQuote);
+        amount.addEventListener('input',update);refreshQuote();
     }
     async function history(student) {
         const result=await api('/history&student_id='+student.id);
@@ -201,9 +248,27 @@
         for(const bill of result.bills){
             const card=node(body,'article','','border-b py-3');
             node(card,'strong',bill.period.slice(0,7)+' · Bill #'+bill.id+' · Due '+bill.due_on);
-            for(const item of bill.items)node(card,'p',item.label+' · '+money(item.amount_minor));
-            if(bill.effective_fine_minor)node(card,'p','Late fee · '+money(bill.effective_fine_minor));
+            if(bill.fee_plan_code)node(card,'p',bill.fee_plan_code+' · '+bill.fee_plan_name);
+            for(const line of bill.charge_lines){
+                const discount=line.discount_minor ? ' · discount '+money(line.discount_minor) : '';
+                node(card,'p',line.label+' · charged '+money(line.amount_minor)+discount+' · paid '+money(line.paid_minor)+' · due '+money(line.balance_minor));
+                if(line.rescheduled_minor)node(card,'p',money(line.rescheduled_minor)+' moved to installments.','office-note');
+                const eligible=/^(registration|admission|security|annual:\d+|(?:tuition|ict|lms):\d{4}-\d{2}-\d{2})$/.test(line.key);
+                if(eligible&&line.balance_minor>0&&!line.rescheduled_minor){
+                    button(card,'Split outstanding '+line.label,()=>openBalanceSchedule(student,bill,line));
+                }
+            }
+            if(bill.charge_lines[0]?.key==='legacy-balance')for(const item of bill.items)node(card,'p',item.label+' · originally charged '+money(item.amount_minor),'office-note');
+            for(const item of bill.items.filter(item=>item.amount_minor<0))node(card,'p',item.label+' · '+money(item.amount_minor),'office-note');
             node(card,'p','Outstanding '+money(bill.balance_minor));
+        }
+        if(result.rescheduled.length){
+            node(body,'h3','Rescheduled balances','mt-4 font-bold');
+            for(const schedule of result.rescheduled){
+                const card=node(body,'article','','office-block');
+                node(card,'strong','Original bill #'+schedule.origin_bill_id+' · '+schedule.component);
+                for(const part of schedule.installments)node(card,'p',part.period.slice(0,7)+' · '+money(part.amount_minor));
+            }
         }
         node(body,'h3','Payments','mt-4 font-bold');
         if(!result.receipts.length)node(body,'p','No payments recorded.');
@@ -212,6 +277,7 @@
             node(card,'strong','Receipt #'+receipt.id+' · '+money(receipt.amount_minor));
             node(card,'p',receipt.paid_on+' · '+receipt.method.replaceAll('_',' ')+' · '+receipt.recorded_by);
             if(receipt.reference)node(card,'p',receipt.reference);
+            for(const part of JSON.parse(receipt.allocations))if(part.label)node(card,'p',part.period.slice(0,7)+' · '+part.label+' · '+money(part.amount_minor),'office-note');
             const link=node(card,'a','View proof','underline');link.href='api.php?path=student-fees/proof&id='+receipt.id;link.target='_blank';link.rel='noopener';
             if(receipt.reversed_at)node(card,'p','Reversed · '+receipt.reversal_reason,'text-red-700');
             else button(card,'Reverse payment',()=>{
@@ -224,6 +290,40 @@
                 reason=field(panel,'Reason','text');reason.maxLength=1000;
             });
         }
+    }
+    function openBalanceSchedule(student,bill,line){
+        let form,reason,inputs=[];
+        const body=open('Split outstanding '+line.label,'Save installment schedule',async()=>{
+            if(!form.reportValidity()||!inputs.length)return;
+            const installments=inputs.map(({month,amount})=>({month:month.value,amount:amount.value}));
+            const result=await api('/reschedule-balance',{...scope(),month:installments[0].month,student_id:student.id,
+                bill_id:bill.id,key:line.key,expected_balance_minor:line.balance_minor,reason:reason.value,installments});
+            dialog.close();await load();$('register-message').textContent='Installment schedule #'+result.schedule_id+' saved.';
+        });
+        node(body,'p',student.full_name+' · '+bill.period.slice(0,7)+' · Outstanding '+money(line.balance_minor));
+        node(body,'p','The first installment can go on an existing unpaid bill. Use unbilled months for later installments. Recorded payments and any accrued late fee stay with the original bill.','office-note');
+        form=node(body,'form');form.addEventListener('submit',event=>{event.preventDefault();run(confirmAction);});
+        const [sourceYear,sourceMonth]=bill.period.split('-').map(Number);
+        const firstAfterBill=new Date(Date.UTC(sourceYear,sourceMonth,1)).toISOString().slice(0,7);
+        const earliest=[firstAfterBill,today.slice(0,7)].sort().at(-1);
+        const start=field(form,'First installment month','month',earliest);start.min=earliest;start.required=true;
+        const count=field(form,'Number of installments','number','2');Object.assign(count,{min:'2',max:'24',step:'1',required:true});
+        reason=field(form,'Reason','text');reason.required=true;reason.maxLength=500;
+        const grid=node(form,'div','','office-form-grid');
+        function build(){
+            const n=Number(count.value);if(!start.validity.valid||!count.validity.valid||!Number.isInteger(n))return;
+            grid.replaceChildren();inputs=[];
+            const [year,month]=start.value.split('-').map(Number);
+            for(let index=0;index<n;index++){
+                const row=node(grid,'div');
+                const due=field(row,'Installment '+(index+1)+' month','month',new Date(Date.UTC(year,month-1+index,1)).toISOString().slice(0,7));
+                due.min=earliest;due.required=true;
+                const share=Math.floor(line.balance_minor/n)+(index<line.balance_minor%n?1:0);
+                const amount=field(row,'Amount (PKR)','number',(share/100).toFixed(2));
+                Object.assign(amount,{min:'0.01',step:'0.01',required:true});inputs.push({month:due,amount});
+            }
+        }
+        start.addEventListener('change',build);count.addEventListener('change',build);build();
     }
     $('register-filter').addEventListener('submit',event=>{event.preventDefault();run(load);});
     $('register-apply').addEventListener('click',()=>run(preview));

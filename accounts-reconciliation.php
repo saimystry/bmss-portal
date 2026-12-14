@@ -41,7 +41,7 @@ require_once __DIR__ . '/app/page-guard.php';
             <button id="register-apply" type="button" class="planner-button">Preview &amp; apply fees <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
             <a class="fee-structure-link" href="fee-structure.php">Manage fee structures <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
         </div>
-        <p class="fee-policy-note">Unpaid balances carry forward automatically. Late fee: PKR 500 after each bill’s deadline.</p>
+        <p class="fee-policy-note">Unpaid balances carry forward automatically. New bills use the assigned structure’s late fee after the deadline. Older bills retain their original late fee policy.</p>
     </section>
     <section class="planner-panel">
         <p id="register-summary" role="status"></p>

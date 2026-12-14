@@ -259,6 +259,30 @@ trait AdmissionFees
         $categories = array_map(fn($item) => $this->feeCategory($item['label']), $items);
         $period = in_array('tuition',$categories,true)
             ? $this->voucherPeriod(($body['tuition_month'] ?? '') ?: substr($due,0,7)) : null;
+        $linked = $this->db->prepare('SELECT COALESCE(e.student_id,a.student_id) AS student_id,
+            COALESCE(e.academic_year_id,a.academic_year_id) AS academic_year_id FROM admission_fee_challans f
+            LEFT JOIN student_enrollments e ON e.id=f.enrollment_id LEFT JOIN admission_applications a ON a.id=f.application_id WHERE f.id=?');
+        $linked->execute([$row['id']]);
+        $student = $linked->fetch();
+        if ($student && $student['student_id']!==null) {
+            $this->db->prepare('SELECT id FROM students WHERE id=? FOR UPDATE')->execute([$student['student_id']]);
+            $claim = $this->db->prepare('SELECT student_id FROM student_fee_claims WHERE student_id=? AND charge_key=? FOR UPDATE');
+            $schedule = $this->db->prepare('SELECT id FROM student_fee_installment_plans WHERE student_id=? AND charge_key=? FOR UPDATE');
+            foreach ($categories as $category) {
+                $key=match($category) {
+                    'registration','admission','security'=>$category,
+                    'annual'=>'annual:'.$student['academic_year_id'],
+                    'tuition'=>'tuition:'.$period,
+                    'ict','lms'=>$category.':'.($period ?? $this->voucherPeriod(substr($due,0,7))),
+                    default=>null,
+                };
+                if ($key===null) continue;
+                $claim->execute([$student['student_id'],$key]);
+                if ($claim->fetchColumn()) throw new HttpError(409,'A charge on this challan is already recorded in the Student Fee Register. Review the fee lines.');
+                $schedule->execute([$student['student_id'],$key]);
+                if ($schedule->fetchColumn()) throw new HttpError(409,'A charge on this challan is already scheduled in the Student Fee Register. Review the fee lines.');
+            }
+        }
         $this->db->prepare('UPDATE admission_fee_challans SET state = "issued", issued_by = ?, issued_at = CURRENT_TIMESTAMP,
             due_on = ?, line_items = ?, total_minor = ?, consumer_number=?, bill_number=?, tuition_period=?, revision_number = revision_number + 1 WHERE id = ?')
             ->execute([$actor['id'], $due, json_encode($items, JSON_THROW_ON_ERROR), $total,

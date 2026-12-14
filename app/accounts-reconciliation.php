@@ -11,8 +11,9 @@ trait AccountsReconciliation
     private function bankReferenceExists(string $reference): bool
     {
         $query = $this->db->prepare('SELECT 1 FROM one_bill_payment_references WHERE reference_key=?
-            UNION ALL SELECT 1 FROM admission_fee_payments WHERE method="one_bill" AND payment_reference=? LIMIT 1');
-        $query->execute([$this->bankReferenceKey($reference),$reference]);
+            UNION ALL SELECT 1 FROM admission_fee_payments WHERE method="one_bill" AND payment_reference=?
+            UNION ALL SELECT 1 FROM student_fee_receipts WHERE method="one_bill" AND reference=? AND reversed_at IS NULL LIMIT 1');
+        $query->execute([$this->bankReferenceKey($reference),$reference,$reference]);
         return (bool)$query->fetchColumn();
     }
 
