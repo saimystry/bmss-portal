@@ -1,7 +1,8 @@
 (() => {
     const $ = id => document.getElementById(id);
-    const state = { catalog: null, assignments: [], assessments: new Map(), results: [], tracker: [], audit: [], selected: null };
+    const state = { catalog: null, assignments: [], assessments: new Map(), results: new Map(), tracker: [], audit: [], selected: null };
     const statuses = {
+        draft: ["draft", "Draft"],
         awaiting_team_review: ["awaiting_team_review", "Submitted · Awaiting team lead"],
         submitted_for_review: ["submitted_for_review", "Submitted · Awaiting Admin"],
         returned: ["returned", "Returned to teacher"],
@@ -45,34 +46,22 @@
     const numericGrade = percentage => state.catalog.grading_scale.find(band =>
         percentage >= Number(band.minimum_percentage)
     )?.grade_label;
-    const key = item => `${item.class_id}|${item.section_id}|${item.subject_id}|${item.assessment_id}`;
-    const resultFor = item => {
-        const exact = state.results.find(result => key(result) === key(item));
-        if (exact || !item.assessment_stable_key) return exact || null;
-        return state.results
-            .filter(result =>
-                String(result.offering_id) === String(item.offering_id) &&
-                result.assessment_stable_key === item.assessment_stable_key
-            )
-            .sort((left, right) =>
-                new Date(right.updated_at || 0).getTime() - new Date(left.updated_at || 0).getTime() ||
-                Number(right.id) - Number(left.id)
-            )[0] || null;
-    };
+    const resultKey = item => String(item.offering_id) + "|" + item.assessment_stable_key;
+    const resultFor = item => state.results.get(resultKey(item)) || null;
+    const awaitingLead = result => result.status === "submitted" &&
+        !result.team_approved_at && !result.team_review_bypassed_at && !Number(result.teacher_is_subject_lead);
     const resultStatus = item => {
         const result = resultFor(item);
         if (result) {
             if (result.status === "submitted") {
-                return result.team_approved_at || result.team_review_bypassed_at || Number(result.teacher_is_subject_lead)
-                    ? "submitted_for_review" : "awaiting_team_review";
+                return awaitingLead(result) ? "awaiting_team_review" : "submitted_for_review";
             }
             return result.status;
         }
         if (item.deadline && new Date(item.deadline).getTime() < Date.now()) return "overdue";
         return "not_submitted";
     };
-    const assessmentFor = item => {
-        const result = resultFor(item);
+    const assessmentFor = (item, result) => {
         return result ? {
             formative_maximum: result.fa_maximum,
             summative_maximum: result.sa_maximum,
@@ -96,7 +85,7 @@
     const trackerRows = () => {
         const query = $("tracker-search").value.trim().toLocaleLowerCase();
         const filter = $("status-filter").value;
-        const order = { overdue: 0, awaiting_team_review: 1, submitted_for_review: 2, returned: 3, not_submitted: 4, approved: 5 };
+        const order = { overdue: 0, awaiting_team_review: 1, submitted_for_review: 2, returned: 3, draft: 4, not_submitted: 5, approved: 6 };
         return state.tracker.filter(item => {
             const status = resultStatus(item);
             const teacher = state.assignments.find(assignment =>
@@ -107,17 +96,60 @@
         }).sort((left, right) => order[resultStatus(left)] - order[resultStatus(right)] ||
             String(left.deadline || "").localeCompare(String(right.deadline || "")));
     };
-    const openReview = item => {
-        const result = resultFor(item);
-        if (!result) return;
+    let reviewRequest = 0;
+    const openReview = async item => {
+        const summary = resultFor(item);
+        if (!summary) return;
+        const token = ++reviewRequest;
+        let result;
+        try {
+            const resultsData = await request("results&review_id=" + encodeURIComponent(summary.id));
+            if (token !== reviewRequest || summary !== resultFor(item)) return;
+            const grouped = new Map();
+            resultsData.results.forEach(row => {
+                const id = String(row.id);
+                if (!grouped.has(id)) grouped.set(id, {
+                    id: Number(row.id), current_revision: Number(row.current_revision), review_event: Number(row.review_event || 0), status: row.status, updated_at: row.updated_at, submitted_at: row.submitted_at,
+                    team_approved_at: row.team_approved_at, team_review_bypassed_at: row.team_review_bypassed_at,
+                    teacher_is_subject_lead: Number(row.teacher_is_subject_lead || 0),
+                    approved_at: row.approved_at, approved_by: row.approved_by, teacher_id: row.teacher_id,
+                    teacher_name: row.teacher_name, offering_id: row.offering_id,
+                    class_id: String(row.class_id), section_id: String(row.section_id),
+                    subject_id: String(row.subject_id), assessment_id: String(row.assessment_id),
+                    assessment_stable_key: row.assessment_stable_key,
+                    assessment_mode: row.assessment_mode,
+                    fa_maximum: Number(row.fa_maximum || 0), sa_maximum: Number(row.sa_maximum || 0),
+                    review_note: row.review_note, records: []
+                });
+                if (row.student_id !== null) grouped.get(id).records.push({
+                    student_id: Number(row.student_id), admission_number: row.admission_number,
+                    full_name: row.full_name, formative_marks: row.formative_marks === null ? null : Number(row.formative_marks),
+                    summative_marks: row.summative_marks === null ? null : Number(row.summative_marks),
+                    grade: row.grade, exam_attendance: row.exam_attendance, award_note: row.award_note
+                    , exception_label: row.exception_label, eligible_maximum: row.eligible_maximum
+                });
+            });
+            result = grouped.get(String(summary.id));
+            if (!result || result.status !== summary.status || awaitingLead(result) !== awaitingLead(summary) || resultKey(result) !== resultKey(item)) {
+                await load();
+                showError("This result changed. The tracker has refreshed. Open the current result to review it.");
+                return;
+            }
+        } catch (error) {
+            showError(error.message || "Could not load this result.");
+            return;
+        }
+        const readOnly = ["returned", "draft"].includes(result.status) || awaitingLead(result);
         state.selected = { item, result };
-        const assessment = assessmentFor(item);
+        const assessment = assessmentFor(item, result);
         const subject = subjectById(item.subject_id);
         const calculated = assessment?.mode === "calculated" && subject?.grading_mode !== "grade";
         $("dialog-title").textContent = `${item.class_name} · ${item.section_name} · ${item.subject_name}`;
         $("dialog-meta").textContent = `${item.assessment_name} · ${result.teacher_name} · ${result.status}`;
         const newStudentCount = result.records.filter(record => record.exam_attendance === "new_student").length;
-        const reviewMessage = newStudentCount
+        const reviewMessage = awaitingLead(result) ? "Awaiting subject lead approval."
+            : result.status === "draft" ? "The teacher has not submitted this draft."
+            : newStudentCount
             ? `${newStudentCount} new-student case${newStudentCount === 1 ? "" : "s"} remain pending until approval. New students are excluded by default; you may optionally enter marks here.`
             : "Review the complete submitted class result below.";
         $("dialog-notice").textContent = result.review_note
@@ -167,7 +199,7 @@
                 grade.className = "rounded border border-gray-200 px-2 py-1";
                 (subject.grade_options || []).forEach(value => grade.add(new Option(value, value)));
                 grade.value = record.grade || "";
-                grade.disabled = result.status === "returned" || record.exam_attendance === "exempt";
+                grade.disabled = readOnly || record.exam_attendance === "exempt";
                 gradeCell.append(grade);
             } else {
                 const maxima = assessment || {};
@@ -182,7 +214,7 @@
                     input.dataset.part = part;
                     input.dataset.studentId = String(record.student_id);
                     input.className = "w-20 rounded border border-gray-200 px-2 py-1 text-center";
-                    input.disabled = result.status === "returned" || calculated || Number(input.max) <= 0 || record.exam_attendance === "exempt";
+                    input.disabled = readOnly || calculated || Number(input.max) <= 0 || record.exam_attendance === "exempt";
                     inputCell.append(input);
                 });
                 cell(isNewStudent && record.formative_marks === null && record.summative_marks === null
@@ -193,10 +225,10 @@
             }
             $("dialog-rows").append(row);
         });
-        $("review-note-label").classList.toggle("hidden", result.status === "returned");
-        $("save-marks").classList.toggle("hidden", result.status === "returned" || calculated);
-        $("return-submission").classList.toggle("hidden", result.status === "returned");
-        $("approve-submission").classList.toggle("hidden", result.status !== "submitted");
+        $("review-note-label").classList.toggle("hidden", readOnly);
+        $("save-marks").classList.toggle("hidden", readOnly || calculated);
+        $("return-submission").classList.toggle("hidden", readOnly);
+        $("approve-submission").classList.toggle("hidden", result.status !== "submitted" || readOnly);
         $("submission-dialog").showModal();
     };
     const renderReviewQueue = () => {
@@ -217,7 +249,7 @@
             const details = document.createElement("p");
             details.className = "mt-1 text-sm text-bmjs-muted";
             const result = resultFor(item);
-            const newStudentCount = result.records.filter(record => record.exam_attendance === "new_student").length;
+            const newStudentCount = Number(result.new_student_count || 0);
             const newStudentNotice = newStudentCount
                 ? ` · ${newStudentCount} new-student review case${newStudentCount === 1 ? "" : "s"}`
                 : "";
@@ -337,7 +369,7 @@
         try {
             const [catalog, assignmentsData, studentsData, examsData, resultsData, auditData] = await Promise.all([
                 request("school/catalog"), request("admin/assignments"), request("students"),
-                request("exams"), request("results"), request("audit&limit=100")
+                request("exams"), request("results&view=tracker"), request("audit&limit=100")
             ]);
             if (![catalog.classes, catalog.subjects, assignmentsData.assignments, studentsData.students,
                 examsData.assessment_structure, resultsData.results, auditData.events].every(Array.isArray)) {
@@ -371,31 +403,7 @@
                 if (item.component === "fa" && Number(item.is_included)) assessment.formative_maximum = Number(item.maximum_marks);
                 if (item.component === "sa" && Number(item.is_included)) assessment.summative_maximum = Number(item.maximum_marks);
             });
-            const grouped = new Map();
-            resultsData.results.forEach(row => {
-                const id = String(row.id);
-                if (!grouped.has(id)) grouped.set(id, {
-                    id: Number(row.id), current_revision: Number(row.current_revision), review_event: Number(row.review_event || 0), status: row.status, updated_at: row.updated_at, submitted_at: row.submitted_at,
-                    team_approved_at: row.team_approved_at, team_review_bypassed_at: row.team_review_bypassed_at,
-                    teacher_is_subject_lead: Number(row.teacher_is_subject_lead || 0),
-                    approved_at: row.approved_at, approved_by: row.approved_by, teacher_id: row.teacher_id,
-                    teacher_name: row.teacher_name, offering_id: row.offering_id,
-                    class_id: String(row.class_id), section_id: String(row.section_id),
-                    subject_id: String(row.subject_id), assessment_id: String(row.assessment_id),
-                    assessment_stable_key: row.assessment_stable_key,
-                    assessment_mode: row.assessment_mode,
-                    fa_maximum: Number(row.fa_maximum || 0), sa_maximum: Number(row.sa_maximum || 0),
-                    review_note: row.review_note, records: []
-                });
-                if (row.student_id !== null) grouped.get(id).records.push({
-                    student_id: Number(row.student_id), admission_number: row.admission_number,
-                    full_name: row.full_name, formative_marks: row.formative_marks === null ? null : Number(row.formative_marks),
-                    summative_marks: row.summative_marks === null ? null : Number(row.summative_marks),
-                    grade: row.grade, exam_attendance: row.exam_attendance, award_note: row.award_note
-                    , exception_label: row.exception_label, eligible_maximum: row.eligible_maximum
-                });
-            });
-            state.results = [...grouped.values()];
+            state.results = new Map(resultsData.results.map(row => [resultKey(row), row]));
             const offers = new Map(state.assignments.map(item => [String(item.offering_id), item]));
             state.tracker = [];
             state.assignments.forEach(assignment => {
@@ -434,7 +442,7 @@
         const { item, result } = state.selected;
         const body = { action, note: $("review-note").value.trim(), expected_revision: result.current_revision, expected_review_event: result.review_event };
         if (action === "edit") {
-            const assessment = assessmentFor(item);
+            const assessment = assessmentFor(item, result);
             const subject = subjectById(item.subject_id);
             body.records = result.records.map(record => {
                 if (record.exam_attendance === "exempt") return { student_id:record.student_id,formative:null,summative:null,grade:null,attendance:"exempt" };

@@ -463,7 +463,8 @@
                 if (state.templateType !== templateSelect.value) throw new Error("The selected template could not be loaded. Try again.");
             }
             if (data.finalized !== true || !Array.isArray(data.report_cards)) {
-                renderReadiness(false, "Report cards are not available yet.", data.pending_subject
+                renderReadiness(false, "Report cards are not available yet.", data.pending_reason === "roster_mismatch"
+                    ? data.pending_subject + " is approved but its student list differs. Check the saved roster." : data.pending_subject
                     ? `${data.pending_subject} still needs complete, approved results.` : "There are no complete approved results for this selection.");
                 return;
             }
@@ -482,7 +483,7 @@
                 return;
             }
             renderReadiness(true, "Approved · Report cards available",
-                `${assessment.name} results are finalized for ${state.cards.length} students.`);
+                `${assessment.name} results are finalized for ${state.cards.length} students.` + (data.withheld_count ? " Incomplete SOR reports withheld: " + data.withheld_count + "." : ""));
             $("reports-title").textContent = `${className} · ${sectionName} · ${assessment.name}`;
             $("reports-meta").textContent = `All ${state.cards[0].subjects.length} offered subjects are approved for ${state.cards.length} students.`;
             $("reports-panel").classList.remove("hidden");

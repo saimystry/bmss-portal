@@ -772,6 +772,72 @@
         }
     };
 
+    const replacement = byId("replace-form");
+    let replacementToken = null;
+    const resetReplacement = () => {
+        replacementToken = null;
+        byId("replace-apply").hidden = true;
+        byId("replace-preview").classList.add("hidden");
+        byId("replace-message").textContent = "";
+    };
+    const fillReplacements = () => {
+        if (!replacement) return;
+        resetReplacement();
+        const label = teacher => teacher.display_name + " (" + teacher.username + ")";
+        fill(byId("replace-from"), teachers(), label, t => t.id, "Select outgoing teacher");
+        fill(byId("replace-to"), teachers().filter(t => String(t.id) !== byId("replace-from").value),
+            label, t => t.id, "Select incoming teacher");
+    };
+    const replaceTeacher = async apply => {
+        if (apply && !replacementToken) return;
+        const payload = {from: byId("replace-from").value, to: byId("replace-to").value, apply, preview: replacementToken};
+        for (const field of ["subjects","homeroom","leads","deactivate"]) payload[field] = byId("replace-" + field).checked;
+        const message = byId("replace-message");
+        resetReplacement();
+        for (const item of replacement.elements) item.disabled = true;
+        message.textContent = apply ? "Transferring duties…" : "Checking duties…";
+        try {
+            const plan = await api("admin/replace-teacher", "POST", payload);
+            const names = plan.from.display_name + " → " + plan.to.display_name;
+            if (plan.applied) {
+                replacement.reset();
+                byId("replace-from").value = byId("replace-to").value = "";
+                await load();
+                message.textContent = names + " · Transfer complete." + (plan.deactivate ? " Outgoing account deactivated." : " Both accounts remain active.");
+                return;
+            }
+            const preview = byId("replace-preview");
+            preview.replaceChildren();
+            const line = text => {
+                const p = document.createElement("p");
+                p.textContent = text;
+                preview.append(p);
+            };
+            line(names + " · " + plan.year.name + " · Effective " + plan.year.effective_date);
+            const duties = plan.duties;
+            duties.subject_assignments.forEach(r => line(r.class_name + " · " + r.section_name + " · " + r.subject_name));
+            duties.homeroom_assignments.forEach(r => line("HRT · " + r.class_name + " · " + r.section_name));
+            duties.temporary_homeroom_coverages.forEach(r => line("Temporary HRT · Section #" + r.section_id + " · " + r.starts_on + " to " + r.ends_on));
+            duties.subject_leads.forEach(r => line("Team lead · " + r.class_name + " · " + r.subject_name));
+            const r = plan.results;
+            line("Unfinished results to transfer · " + (r.draft || 0) + " draft, " + (r.returned || 0) + " returned");
+            line("Original attribution preserved · " + (r.approved || 0) + " approved, " + (r.submitted || 0) + " submitted");
+            line(plan.deactivate ? "The outgoing account will be deactivated." : "Both accounts will remain active.");
+            preview.classList.remove("hidden");
+            message.textContent = "";
+            replacementToken = plan.preview;
+            byId("replace-apply").hidden = false;
+        } catch (failure) {
+            message.textContent = failure.message || "Unable to process this transfer. Reload and check the assignments.";
+        } finally {
+            for (const item of replacement.elements) item.disabled = false;
+        }
+    };
+    if (replacement) {
+        replacement.addEventListener("change", fillReplacements);
+        replacement.addEventListener("submit", event => { event.preventDefault(); replaceTeacher(false); });
+        byId("replace-apply").addEventListener("click", () => replaceTeacher(true));
+    }
     const load = async () => {
         try {
             const [catalog, assignments, homeroom, teamLeads, temporaryHrt] = await Promise.all([
@@ -806,6 +872,7 @@
             const currentOfferings = (catalog.offerings || []).filter(item =>
                 Number(item.is_active) && String(item.academic_year_id) === activeYearId()
             );
+            fillReplacements();
             renderTeacherSearches();
             renderTeamLead();
             updateAssignmentSections();

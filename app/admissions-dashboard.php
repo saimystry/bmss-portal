@@ -78,7 +78,7 @@ trait AdmissionsDashboard
             $events[] = [
                 'label' => $label, 'student_id' => $row['student_id'], 'full_name' => $row['full_name'],
                 'admission_number' => $row['admission_number'], 'academic_year_id' => $row['academic_year_id'],
-                'actor_name' => $row['actor_name'],
+                'actor_name' => $details['actor_display_name'] ?? $row['actor_name'],
                 'happened_at' => (new DateTimeImmutable($row['created_at']))->format(DateTimeInterface::ATOM),
             ];
         }

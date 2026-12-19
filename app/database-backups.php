@@ -216,6 +216,32 @@ final class DatabaseBackups
         return $file;
     }
 
+    // The banner only needs verified metadata. A changed compressed file,
+    // job or schedule invalidates the cache. Recheck schema at least hourly. Listing and restores always verify fully.
+    public function noticeStatus(): array
+    {
+        $dir = self::directory();
+        $fingerprint = function () use ($dir): string {
+            $hashes = [];
+            foreach (['????-??-??.snapshot.gz','recovery.snapshot.gz','job-status.json','schedule.json'] as $pattern) {
+                foreach (glob($dir . '/' . $pattern) ?: [] as $file) {
+                    $hashes[basename($file)] = hash_file('sha256', $file);
+                }
+            }
+            return hash('sha256', self::encode($hashes));
+        };
+        $key = $fingerprint();
+        $path = $dir . '/notice-status.json';
+        $cache = is_file($path) ? json_decode((string)file_get_contents($path), true) : null;
+        if (($cache['key'] ?? null) === $key && time() - ($cache['verified'] ?? 0) < 3600 && is_array($cache['state'] ?? null)) return $cache['state'];
+        $state = $this->listing();
+        if ($key === $fingerprint()) {
+            try { self::atomicFile('notice-status.json', self::encode(['key'=>$key,'verified'=>time(),'state'=>$state])); }
+            catch (Throwable $error) { error_log('Backup notice cache: '.$error->getMessage()); }
+        }
+        return $state;
+    }
+
     public function listing(): array
     {
         $currentHash=hash('sha256',self::encode($this->schema()));
@@ -264,7 +290,7 @@ final class DatabaseBackups
                     $lookup = $this->db->prepare('SELECT id FROM users WHERE id = ? AND username = ?');
                     $lookup->execute([$actor['id'], $actor['username']]);
                     $actorId = $lookup->fetchColumn();
-                    $this->db->prepare("INSERT INTO audit_events (actor_id,actor_role,action,entity_type,entity_id,details) VALUES (?,'super_admin','database_restored','backup',?,?)")->execute([$actorId === false ? null : $actorId, $id, json_encode(['restored_at' => date(DateTimeInterface::ATOM), 'actor_username' => $actor['username'], 'backup_created_at' => $backup['created_at']], JSON_THROW_ON_ERROR)]);
+                    $this->db->prepare("INSERT INTO audit_events (actor_id,actor_role,action,entity_type,entity_id,details) VALUES (?,'super_admin','database_restored','backup',?,?)")->execute([$actorId === false ? null : $actorId, $id, json_encode(['restored_at' => date(DateTimeInterface::ATOM), 'actor_username' => $actor['username'], 'actor_display_name' => $actor['name'] ?? $actor['username'], 'backup_created_at' => $backup['created_at']], JSON_THROW_ON_ERROR)]);
                     // Invalidate every pre-restore browser session before commit.
                     self::atomicFile('session-epoch', bin2hex(random_bytes(24)));
                     $this->db->commit();

@@ -9,6 +9,7 @@ $assignmentViews = [
     'all-teachers' => 'All teachers',
     'workload-history' => 'Workload & history',
 ];
+if ($user['role'] === 'super_admin') $assignmentViews['replace-teacher'] = 'Replace teacher';
 $requestedView = $_GET['view'] ?? '';
 $assignmentView = is_string($requestedView) && isset($assignmentViews[$requestedView])
     ? $requestedView : 'assign-teacher';
@@ -135,7 +136,7 @@ $assignmentView = is_string($requestedView) && isset($assignmentViews[$requested
             <section id="assignment-all-teachers" role="tabpanel" <?= $assignmentView === 'all-teachers' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-all-teachers">
                 <header class="mb-4 flex flex-col gap-3 rounded-xl border border-bmjs-border bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><h2 id="all-teachers-heading" class="font-heading text-xl font-bold">All teachers</h2><label><span class="sr-only">Filter teachers</span><input id="teacher-filter" type="search" autocomplete="off" placeholder="Search all teachers" class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm sm:w-64"></label></header>
                 <div id="teacher-list-filters"></div><div id="teacher-cards" class="grid gap-4 lg:grid-cols-2"></div>
-                <p class="mt-5 text-xs text-bmjs-muted">Account access and transfers are managed from the Users page.</p>
+                <p class="mt-5 text-xs text-bmjs-muted">Use Replace teacher for staff changes. Manage individual accounts from Accounts.</p>
             </section>
             <section id="assignment-workload-history" role="tabpanel" <?= $assignmentView === 'workload-history' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-workload-history" class="mb-6 grid gap-6">
                 <section class="rounded-2xl border border-bmjs-border bg-white shadow-premium">
@@ -159,6 +160,32 @@ $assignmentView = is_string($requestedView) && isset($assignmentViews[$requested
                     <p id="rollover-status" class="mt-3 text-sm text-blue-950" role="status"></p>
                 </section>
             </section>
+            <?php if ($user['role'] === 'super_admin'): ?>
+            <section id="assignment-replace-teacher" role="tabpanel" <?= $assignmentView === 'replace-teacher' ? '' : 'hidden' ?> aria-labelledby="tab-assignment-replace-teacher">
+                <form id="replace-form" class="rounded-2xl border border-bmjs-border bg-white p-6 shadow-premium">
+                    <h2 class="font-heading text-xl font-bold">Replace teacher</h2>
+                    <p class="mt-1 text-sm text-bmjs-muted">Use a separate account for the incoming teacher. Changes take effect immediately in the active academic year.</p>
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <label class="text-sm font-semibold">Outgoing teacher<select required id="replace-from" class="mt-1 block w-full rounded-xl border border-gray-200 px-3 py-2.5"></select></label>
+                        <label class="text-sm font-semibold">Incoming teacher<select required id="replace-to" class="mt-1 block w-full rounded-xl border border-gray-200 px-3 py-2.5"></select></label>
+                    </div>
+                    <fieldset class="mt-5 grid gap-3 text-sm">
+                        <legend class="mb-2 font-semibold">Duties to transfer</legend>
+                        <label><input type="checkbox" id="replace-subjects" checked> Subject assignments and unfinished results</label>
+                        <label><input type="checkbox" id="replace-homeroom" checked> Homeroom and temporary HRT cover</label>
+                        <label><input type="checkbox" id="replace-leads" checked> Subject team leadership</label>
+                    </fieldset>
+                    <label class="mt-5 block border-t border-gray-200 pt-4 text-sm font-semibold"><input type="checkbox" id="replace-deactivate"> Deactivate outgoing account after all duties transfer</label>
+                    <p class="mt-2 text-sm text-bmjs-muted">Approved and submitted results keep their original teacher. A new team lead must review pending team approvals again.</p>
+                    <div id="replace-preview" class="mt-4 hidden rounded-xl border border-bmjs-border p-4 text-sm"></div>
+                    <p id="replace-message" role="status" class="mt-3 text-sm font-semibold"></p>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button id="replace-check" class="rounded-xl border border-bmjs-border px-4 py-2.5 text-sm font-bold" type="submit">Preview transfer</button>
+                        <button id="replace-apply" hidden class="rounded-xl bg-bmjs-maroon px-4 py-2.5 text-sm font-bold text-white" type="button">Confirm transfer</button>
+                    </div>
+                </form>
+            </section>
+            <?php endif; ?>
         </main>
     </div>
     <script src="components/admin-workspace.js?v=<?= filemtime(__DIR__ . '/components/admin-workspace.js') ?>"></script>

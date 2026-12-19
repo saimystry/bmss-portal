@@ -119,7 +119,7 @@
                 state.cards = [];
                 state.subjects = [];
                 state.commentsEnabled = false;
-                const pending = report.pending_subject ? ` ${report.pending_subject} is not approved or has incomplete student results.` : "";
+                const pending = report.pending_reason === "roster_mismatch" ? " " + report.pending_subject + " is approved but its student list differs. Contact the administrator." : report.pending_subject ? ` ${report.pending_subject} is not approved or has incomplete student results.` : "";
                 showReadiness("Complete report not available", `The complete assessment report appears only after every subject is approved and complete.${pending}`);
                 return;
             }
@@ -130,7 +130,7 @@
                 showReadiness("No students found", "There are no enrolled students for this class and section.");
                 return;
             }
-            renderReport(classId, sectionId, assessmentId);
+            renderReport(classId, sectionId, assessmentId, report.withheld_count);
         } catch (error) {
             if (requestId !== state.selectionRequest) return;
             refs["page-error"].textContent = error.message || "The complete report could not be loaded.";
@@ -157,7 +157,7 @@
         }
         return maximum > 0 ? { total, maximum, percentage: total / maximum * 100 } : null;
     };
-    const renderReport = (classId, sectionId, assessmentId) => {
+    const renderReport = (classId, sectionId, assessmentId, withheldCount) => {
         const assessment = assessmentFor(classId, assessmentId);
         const section = selectedSection();
         const numeric = state.cards.map(studentNumericSummary).filter(Boolean);
@@ -174,7 +174,7 @@
         const approvals = [...new Set(state.cards.flatMap(card => card.subjects
             .map(subject => subject.result?.approved_by).filter(Boolean)))];
         showReadiness("Approved · Complete assessment report available",
-            `All ${state.subjects.length} subjects are approved${approvals.length ? ` by ${approvals.join(", ")}` : ""}.`, true);
+            `All ${state.subjects.length} subjects are approved${approvals.length ? ` by ${approvals.join(", ")}` : ""}.` + (withheldCount ? " Incomplete SOR reports withheld: " + withheldCount + "." : ""), true);
         refs["approved-results"].classList.remove("hidden");
         renderRows();
     };

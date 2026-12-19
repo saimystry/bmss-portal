@@ -102,7 +102,10 @@ trait OperationsSchool
 
     private function operationNotices(array $actor,string $method,array $parts): void
     {
-        if($method==='GET')Http::json(['notices'=>$this->operationNoticeList($actor)]);
+        if ($method === 'GET') {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            Http::json(['notices'=>$this->operationNoticeList($actor)]);
+        }
         if($method==='POST') {
             $body=Http::body();$keys=$body['keys']??[];$action=$body['action']??'read';if(!is_array($keys)||count($keys)>2000||!in_array($action,['read','acknowledge'],true))throw new HttpError(422,'Choose valid notices and an action.');
             $available=array_column($this->operationNoticeList($actor),'key');foreach($keys as$key)if(!is_string($key)||!in_array($key,$available,true))throw new HttpError(403,'A selected notice is not available to your account.');
@@ -114,7 +117,7 @@ trait OperationsSchool
     private function operationBackupAlerts(): array
     {
         try{
-            $state=(new DatabaseBackups($this->db))->listing();$daily=array_values(array_filter($state['backups'],static fn($b)=>$b['kind']==='Daily'&&$b['valid']&&($b['compatible']??true)));$alerts=[];
+            $state=(new DatabaseBackups($this->db))->noticeStatus();$daily=array_values(array_filter($state['backups'],static fn($b)=>$b['kind']==='Daily'&&$b['valid']&&($b['compatible']??true)));$alerts=[];
             if(empty($state['schedule']['unattended']))$alerts[]=['key'=>'backup:schedule','type'=>'Backup setup','title'=>'Automatic backup schedule is pending','detail'=>'Run the server backup installer as Windows Administrator.','href'=>'superadmin-backups.php'];
             if(!$daily || time()-strtotime($daily[0]['created_at'])>32*3600)$alerts[]=['key'=>'backup:overdue:'.date('Y-m-d'),'type'=>'Backup overdue','title'=>'No recent daily backup','detail'=>'The latest verified daily backup is missing or older than 32 hours.','href'=>'superadmin-backups.php'];
             if(!empty($state['job']['error']))$alerts[]=['key'=>'backup:failed:'.($state['job']['last_checked_at']??''),'type'=>'Backup failed','title'=>'Daily backup failed','detail'=>$state['job']['error'],'href'=>'superadmin-backups.php'];
